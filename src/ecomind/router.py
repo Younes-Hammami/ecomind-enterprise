@@ -219,14 +219,21 @@ def route_request(prompt: str, policy: Policy, df: pd.DataFrame, cache: Cache) -
                      "the length part of the saving mixes two snapshots.")
 
     endpoint = live_match(df, cfg)
-    if policy.live_mode and live_available() and endpoint:
-        res = call_live(endpoint, prompt, LENGTH_TOKENS[length])
-        answer, execution, calls = res["text"], "LIVE", 1
-        basis = (f"Dataset estimate for matched config ({endpoint['model']}, effort={endpoint['reasoning_effort']}, "
-                 f"{length} bucket). Inferred, not measured.")
-        notes.append(f"Actual completion tokens: {res['completion_tokens']} "
-                     f"(estimate assumes {LENGTH_TOKENS[length]}).")
-        cache.put(prompt, policy, answer, cfg, execution)
+    if policy.live_mode and endpoint and live_available(endpoint["provider"]):
+        try:
+            res = call_live(endpoint, prompt, LENGTH_TOKENS[length])
+        except Exception as e:                       # never print the key: only the error type
+            res = None
+            answer, execution, calls = (f"[LIVE call to {endpoint['model']} failed ({type(e).__name__}). "
+                                        "No answer, no footprint claimed.]"), "LIVE ERROR", 1
+            basis = "LIVE call failed: no footprint attributed."
+        if res is not None:
+            answer, execution, calls = res["text"], "LIVE", 1
+            basis = (f"Dataset estimate for matched config ({endpoint['model']}, "
+                     f"effort={endpoint['reasoning_effort'] or 'n/a'}, {length} bucket). Inferred, not measured.")
+            notes.append(f"Actual completion tokens: {res['completion_tokens']} "
+                         f"(estimate assumes {LENGTH_TOKENS[length]}).")
+            cache.put(prompt, policy, answer, cfg, execution)
     else:
         answer = f"[SIMULATION - no API call made] Would run {cfg} for a {length} {cls['task']} answer."
         execution, calls = "SIMULATION", 0

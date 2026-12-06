@@ -1,6 +1,7 @@
 """EcoMind Enterprise - two roles, one policy, one decision engine.
 Run from the repo root:  streamlit run app/streamlit_app.py
 """
+import json
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -9,7 +10,8 @@ import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from ecomind.data import LENGTHS, configs, load_profiles  # noqa: E402
+from ecomind.auth import demo_accounts, login  # noqa: E402
+from ecomind.data import LENGTHS, ROOT, configs, load_profiles  # noqa: E402
 from ecomind.greenproof import FAIL, PASS, evaluate_switch, rebound, rebound_all  # noqa: E402
 from ecomind.llm import live_available  # noqa: E402
 from ecomind.policy import TASK_BENCHMARKS, Policy, load_policy, save_policy  # noqa: E402
@@ -20,13 +22,39 @@ df = load_profiles()
 ALL = configs(df)
 policy = load_policy()
 st.session_state.setdefault("cache", Cache())
-st.session_state.setdefault("log", [])
+USAGE = ROOT / "data" / "usage_log.jsonl"   # gitignored; no prompt text is stored
+LIVE = policy.live_mode and live_available()
 
-role = st.sidebar.radio("Role", ["AI Manager", "Employee"])
-st.sidebar.caption(f"Policy v{policy.version} · objective: {policy.objective} · "
-                   f"baseline: {policy.baseline_config} ({policy.baseline_length})")
-st.sidebar.caption(f"Execution: {'LIVE when matched' if policy.live_mode and live_available() else 'SIMULATION'}")
-st.sidebar.caption(f"Dataset: {df.date.min().date()} → {df.date.max().date()}, {df.config.nunique()} configs")
+# ----------------------------------------------------------------------------- LOGIN
+if "role" not in st.session_state:
+    st.title("EcoMind Enterprise")
+    st.caption("The right AI, only when needed.")
+    with st.form("login"):
+        user = st.text_input("Username", placeholder="manager or employee")
+        pw = st.text_input("Password", type="password")
+        if st.form_submit_button("Sign in", type="primary"):
+            role = login(user, pw)
+            if role:
+                st.session_state.role, st.session_state.user = role, user.strip().lower()
+                st.rerun()
+            st.error("Wrong username or password.")
+    demo = demo_accounts()
+    if demo:
+        st.info("Prototype demo accounts (set ECOMIND_MANAGER_PASSWORD / ECOMIND_EMPLOYEE_PASSWORD in .env "
+                "to replace them): " + " · ".join(f"`{u}` / `{u}-demo`" for u in demo))
+    st.stop()
+
+role = st.session_state.role
+st.sidebar.write(f"Signed in as **{st.session_state.user}** ({role})")
+if st.sidebar.button("Sign out"):
+    for k in ("role", "user", "last", "gp"):
+        st.session_state.pop(k, None)
+    st.rerun()
+st.sidebar.caption("Mode: " + ("LIVE (real Grok answers)" if LIVE else "SIMULATION (no API key: no AI is called)"))
+if role == "AI Manager":
+    st.sidebar.caption(f"Policy v{policy.version} · objective: {policy.objective} · "
+                       f"baseline: {policy.baseline_config} ({policy.baseline_length})")
+    st.sidebar.caption(f"Dataset: {df.date.min().date()} → {df.date.max().date()}, {df.config.nunique()} configs")
 
 FOOT = ("Footprints are dataset estimates (inferred, not measured). Mean ± Std is modelled dispersion, "
         "not a confidence interval. Local processing and cache energy are not covered by the dataset.")
@@ -117,7 +145,7 @@ if role == "AI Manager":
             gh = g3.number_input("Allowed gap — high", value=float(gaps["high"]))
             block = st.checkbox("WaterTrap blocks switches (FAIL instead of warning)", value=p["block_on_tradeoff"])
             live = st.checkbox("Live mode (real API calls when a defensible match exists)", value=p["live_mode"],
-                               help=f"OPENAI_API_KEY detected: {live_available()}")
+                               help=f"XAI_API_KEY detected: {live_available('xai')}")
             if st.form_submit_button("Save policy", type="primary"):
                 save_policy(Policy(**{**p, "version": p["version"] + 1, "baseline_config": base,
                                       "allowed_configs": allowed, "objective": objective,
@@ -128,9 +156,9 @@ if role == "AI Manager":
                 st.rerun()
 
     with t4:
-        log = st.session_state.log
+        log = [json.loads(x) for x in USAGE.read_text(encoding="utf-8").splitlines()] if USAGE.exists() else []
         if not log:
-            st.info("No employee requests yet in this session.")
+            st.info("No employee requests yet.")
         else:
             L = pd.DataFrame(log)
             c = st.columns(4)
@@ -142,66 +170,86 @@ if role == "AI Manager":
             st.caption(FOOT)
 
 # ----------------------------------------------------------------------------- EMPLOYEE
-else:
-    st.title("AI Workspace")
-    examples = ["125 x 8", "convert 10 km to miles", "Draft a short email confirming Tuesday's meeting",
-                "Explain why our churn rate could rise after a price increase",
-                "Write a Python function that parses ISO dates and handles edge cases"]
-    ex = st.selectbox("Examples", [""] + examples)
-    prompt = st.text_area("Your request", value=ex, height=110)
-    if st.button("Send", type="primary") and prompt.strip():
-        rc = route_request(prompt, policy, df, st.session_state.cache)
+def receipt_details(rc):
+    """Full EcoReceipt (hidden by default in the Employee view)."""
+    c = st.columns(4)
+    c[0].metric("Route", rc.route)
+    c[1].metric("Execution", rc.execution)
+    c[2].metric("Configuration", rc.config or "none")
+    c[3].metric("LLM calls", rc.llm_calls)
+    st.write(f"**Classification** (local rules, 0 LLM calls): task `{rc.task}`, difficulty `{rc.difficulty}`, "
+             f"output bucket `{rc.length}` · confidence {rc.classifier['confidence']:.0%}")
+    st.write(f"**Footprint basis:** {rc.footprint_basis}")
+    al = rc.alignment or {}
+    if rc.baseline:
+        st.write(f"**Baseline A** = {al.get('baseline_config')} at {al.get('length_A')} "
+                 f"(snapshot {al.get('date_A')})" +
+                 (f" · **Baseline B** = {al.get('baseline_config')} at {al.get('length_B')} "
+                  f"(snapshot {al.get('date_B')}) · chosen {al.get('chosen_config')} at "
+                  f"{al.get('length_chosen')} (snapshot {al.get('date_estimate')})" if rc.baseline_b else "") +
+                 (" · ✅ aligned (same date)" if al.get("aligned") else " · ⚠️ dates not aligned"))
+        cols = st.columns(3)
+        for i, m in enumerate(["energy", "carbon", "water"]):
+            used = rc.estimate[m] if rc.estimate else None
+            pct = rc.avoided[m]["pct"] if rc.avoided else None
+            cols[i].metric(m.capitalize(), fmt_fp(used) if used else "0 LLM inference",
+                           delta=f"{-pct:+.0f}% vs Baseline A" if pct is not None else None,
+                           delta_color="inverse")
+            cols[i].caption(f"Baseline A {fmt_fp(rc.baseline[m])}")
+            if rc.baseline_b:
+                cols[i].caption(f"Baseline B {fmt_fp(rc.baseline_b[m])}")
+        if rc.savings:
+            sv = pd.DataFrame(rc.savings).T[["unit", "vs_A", "vs_A_pct", "length_part", "config_part",
+                                             "vs_B", "vs_B_pct"]]
+            st.caption("Savings split: vs_A = length_part (A − B) + config_part (B − EcoMind).")
+            st.dataframe(sv.round(3), width="stretch")
+    for n in rc.notes:
+        st.caption(n)
+    if rc.candidates:
+        st.write("**Why this configuration?** (candidates on the same date)")
+        st.dataframe(pd.DataFrame(rc.candidates), hide_index=True, width="stretch")
+    st.caption(FOOT)
+
+
+if role == "Employee":
+    st.title("AI Assistant")
+    st.caption("Ask anything. EcoMind answers locally when it can, and otherwise uses the lightest approved AI.")
+    with st.form("ask", clear_on_submit=False):
+        prompt = st.text_area("Your request", height=110, placeholder="e.g. Draft a short email confirming Tuesday's meeting")
+        sent = st.form_submit_button("Send", type="primary")
+    if sent and prompt.strip():
+        with st.spinner("Thinking…"):
+            rc = route_request(prompt, policy, df, st.session_state.cache)
         st.session_state.last = rc
         av = rc.avoided or {}
-        st.session_state.log.append({
-            "route": rc.route, "execution": rc.execution, "task": rc.task, "difficulty": rc.difficulty,
-            "length": rc.length, "config": rc.config, "llm_calls": rc.llm_calls, "policy_v": policy.version,
-            "energy_avoided_Wh": av.get("energy", {}).get("abs", 0.0),
-            "carbon_avoided_g": av.get("carbon", {}).get("abs", 0.0),
-            "water_avoided_mL": av.get("water", {}).get("abs", 0.0)})
+        USAGE.parent.mkdir(parents=True, exist_ok=True)
+        with USAGE.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({
+                "route": rc.route, "execution": rc.execution, "task": rc.task, "difficulty": rc.difficulty,
+                "length": rc.length, "config": rc.config, "llm_calls": rc.llm_calls, "policy_v": policy.version,
+                "energy_avoided_Wh": av.get("energy", {}).get("abs", 0.0),
+                "carbon_avoided_g": av.get("carbon", {}).get("abs", 0.0),
+                "water_avoided_mL": av.get("water", {}).get("abs", 0.0)}) + "\n")
     rc = st.session_state.get("last")
     if rc:
-        st.subheader("Answer")
-        st.write(rc.answer)
-        st.subheader("EcoReceipt")
-        c = st.columns(4)
-        c[0].metric("Route", rc.route)
-        c[1].metric("Execution", rc.execution)
-        c[2].metric("Configuration", rc.config or "none")
-        c[3].metric("LLM calls", rc.llm_calls)
-        st.write(f"**Classification** (local rules, 0 LLM calls): task `{rc.task}`, difficulty `{rc.difficulty}`, "
-                 f"output bucket `{rc.length}` · confidence {rc.classifier['confidence']:.0%}")
-        st.write(f"**Footprint basis:** {rc.footprint_basis}")
         if rc.route in ("NO ELIGIBLE CONFIGURATION", "INSUFFICIENT DATA"):
-            st.error(f"**{rc.route}** — no LLM call made, no unapproved fallback.")
-        al = rc.alignment or {}
-        if rc.baseline:
-            st.write(f"**Baseline A** = {al.get('baseline_config')} at {al.get('length_A')} "
-                     f"(snapshot {al.get('date_A')})" +
-                     (f" · **Baseline B** = {al.get('baseline_config')} at {al.get('length_B')} "
-                      f"(snapshot {al.get('date_B')}) · chosen {al.get('chosen_config')} at "
-                      f"{al.get('length_chosen')} (snapshot {al.get('date_estimate')})" if rc.baseline_b else "") +
-                     (" · ✅ aligned (same date)" if al.get("aligned") else " · ⚠️ dates not aligned"))
-            cols = st.columns(3)
-            for i, m in enumerate(["energy", "carbon", "water"]):
-                used = rc.estimate[m] if rc.estimate else None
-                pct = rc.avoided[m]["pct"] if rc.avoided else None
-                cols[i].metric(m.capitalize(), fmt_fp(used) if used else "0 LLM inference",
-                               delta=f"{-pct:+.0f}% vs Baseline A" if pct is not None else None,
-                               delta_color="inverse")
-                cols[i].caption(f"Baseline A {fmt_fp(rc.baseline[m])}")
-                if rc.baseline_b:
-                    cols[i].caption(f"Baseline B {fmt_fp(rc.baseline_b[m])}")
-            if rc.savings:
-                sv = pd.DataFrame(rc.savings).T[["unit", "vs_A", "vs_A_pct", "length_part", "config_part",
-                                                 "vs_B", "vs_B_pct"]]
-                st.caption("Savings split: vs_A = length_part (A − B) + config_part (B − EcoMind).")
-                st.dataframe(sv.round(3), width="stretch")
-        for n in rc.notes:
-            st.info(n)
+            st.warning("No approved AI can answer this within your company's rules (quality, speed or data). "
+                       "Nothing was sent to an AI. Please contact your AI Manager.")
+        elif rc.execution == "LIVE ERROR":
+            st.error("The AI service did not answer. Please try again later.")
+        elif rc.execution == "SIMULATION":
+            st.info(f"SIMULATION (demo mode): no AI was called because no API key is set. EcoMind would have used **{rc.config}**.")
+        else:
+            st.markdown(rc.answer)
+        pct = (rc.avoided or {}).get(policy.objective, {}).get("pct")
+        if rc.route == "LOCAL":
+            st.success("⚡ Answered instantly on our side, without any AI.")
+        elif rc.route == "CACHE":
+            st.success("♻️ Same question as before: answer reused, no new AI call.")
+        elif rc.route == "LLM" and pct is not None:
+            st.caption(f"🌱 {rc.config} · about {pct:.0f}% less {policy.objective} than the company default "
+                       "(dataset estimate)")
         if rc.tip:
             st.caption(f"💡 {rc.tip}")
-        if rc.candidates:
-            with st.expander("Why this configuration? (candidates on the same date)"):
-                st.dataframe(pd.DataFrame(rc.candidates), hide_index=True, width="stretch")
-        st.caption(FOOT)
+        with st.expander("Details (EcoReceipt)"):
+            receipt_details(rc)

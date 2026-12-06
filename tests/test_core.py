@@ -15,6 +15,11 @@ from ecomind import router  # noqa: E402
 from ecomind.router import NO_ELIGIBLE, Cache, route_request  # noqa: E402
 
 
+# The pre-Grok GPT-5 policy: still used to test router logic on known dataset cases.
+GPT = ["GPT-5 (minimal)", "GPT-5 (low)", "GPT-5 (medium)", "GPT-5 (high)", "GPT-5 mini (minimal)",
+       "GPT-5 mini (medium)", "GPT-5 mini (high)", "GPT-5 nano (minimal)", "GPT-5 nano (medium)"]
+
+
 @pytest.fixture(scope="module")
 def df():
     return load_profiles()
@@ -94,7 +99,7 @@ def test_unsafe_expression_is_not_evaluated(df):
 
 
 def test_simulation_is_never_cached(df):
-    c, p = Cache(), Policy()
+    c, p = Cache(), Policy(allowed_configs=GPT, live_mode=False)
     r1 = route_request("Explain why the sky is blue", p, df, c)
     r2 = route_request("explain why  the sky is blue", p, df, c)
     assert r1.execution == r2.execution == "SIMULATION" and r2.route == "LLM"
@@ -103,10 +108,10 @@ def test_simulation_is_never_cached(df):
 def test_repeat_hits_cache(df, monkeypatch):
     """Only a real LIVE answer is cached; the repeat costs 0 LLM calls (LIVE call stubbed, no network)."""
     calls = []
-    monkeypatch.setattr(router, "live_available", lambda: True)
+    monkeypatch.setattr(router, "live_available", lambda *a: True)
     monkeypatch.setattr(router, "call_live", lambda ep, prompt, n: calls.append(ep) or
                         {"text": "Rayleigh scattering.", "completion_tokens": 10, "reasoning_tokens": 0})
-    c, p = Cache(), Policy(live_mode=True)
+    c, p = Cache(), Policy(allowed_configs=GPT, live_mode=True)
     r1 = route_request("Explain why the sky is blue", p, df, c)
     r2 = route_request("explain why  the sky is blue", p, df, c)
     assert r1.execution == "LIVE" and r1.llm_calls == 1
@@ -121,9 +126,9 @@ def test_local_runs_before_cache(df):
 
 def test_policy_change_changes_route(df):
     q = "Write a Python function that parses ISO dates and handles edge cases"
-    r0 = route_request(q, Policy(max_ttft_s=30), df, Cache())
+    r0 = route_request(q, Policy(allowed_configs=GPT, max_ttft_s=30), df, Cache())
     assert r0.route == NO_ELIGIBLE and r0.config is None and r0.llm_calls == 0 and r0.estimate is None
-    r = route_request(q, Policy(max_ttft_s=90), df, Cache())
+    r = route_request(q, Policy(allowed_configs=GPT, max_ttft_s=90), df, Cache())
     assert r.route == "LLM" and r.config == "GPT-5 mini (high)"
 
 
@@ -166,8 +171,46 @@ def test_live_match_requires_api_id_and_effort(df):
     assert live_match(df, "GPT-5.1 (high)") is None          # gpt-5.1-2025-11-13 is not whitelisted
 
 
+def test_grok_live_match(df):
+    assert live_match(df, "Grok 3 mini Reasoning (high)") == {"provider": "xai", "model": "grok-3-mini-beta",
+                                                              "reasoning_effort": "high"}
+    assert live_match(df, "Grok 3 mini Reasoning (high) Fast")["model"] == "grok-3-mini-fast-beta"
+    assert live_match(df, "Grok 4") == {"provider": "xai", "model": "grok-4-0709", "reasoning_effort": None}
+    assert live_match(df, "Grok 3 Fast")["reasoning_effort"] is None
+    for c in Policy().allowed_configs:                       # default policy = Grok, all live-capable
+        assert live_match(df, c)["provider"] == "xai"
+
+
+def test_default_policy_serves_grok(df):
+    r = route_request("Draft a short email confirming Tuesday's meeting", Policy(live_mode=False), df, Cache())
+    assert r.route == "LLM" and r.config.startswith("Grok") and r.baseline is not None
+
+
+def test_live_error_claims_no_answer(df, monkeypatch):
+    def boom(*a):
+        raise RuntimeError("network down")
+    monkeypatch.setattr(router, "live_available", lambda *a: True)
+    monkeypatch.setattr(router, "call_live", boom)
+    c = Cache()
+    r = route_request("Draft a short email confirming Tuesday's meeting", Policy(), df, c)
+    assert r.execution == "LIVE ERROR" and "failed" in r.answer and not c._d
+
+
+def test_accounts(monkeypatch):
+    from ecomind import auth
+    monkeypatch.setattr(auth, "load_dotenv", lambda *a, **k: None)
+    monkeypatch.delenv("ECOMIND_MANAGER_PASSWORD", raising=False)
+    monkeypatch.setenv("ECOMIND_EMPLOYEE_PASSWORD", "s3cret")
+    assert auth.login("manager", "manager-demo") == "AI Manager"        # demo fallback
+    assert auth.login("Employee ", "s3cret") == "Employee"
+    assert auth.login("employee", "employee-demo") is None              # demo disabled once set
+    assert auth.login("manager", "wrong") is None and auth.login("admin", "x") is None
+    assert auth.demo_accounts() == ["manager"]
+
+
 def test_no_key_means_simulation(df, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.setattr(llm, "load_dotenv", lambda *a, **k: None)   # ignore a local .env
     r = route_request("Draft a short email confirming Tuesday's meeting", Policy(live_mode=True), df, Cache())
     assert r.execution == "SIMULATION" and r.llm_calls == 0

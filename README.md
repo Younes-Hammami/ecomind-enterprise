@@ -16,7 +16,9 @@ Companies send almost every request to one large default model at full reasoning
 | Role | Needs | EcoMind gives |
 |---|---|---|
 | **AI Manager** (IT / sustainability lead) | Decide which AI configurations the company may use, with evidence | GreenProof verdicts (PASS / FAIL / INSUFFICIENT DATA) with reasons, WaterTrap trade-off alerts, ReboundGuard break-even, and one editable, persistent policy |
-| **Employee** | Get the job done without thinking about models | Automatic routing LOCAL → CACHE → LLM within the policy, and an EcoReceipt for every request |
+| **Employee** | Get the job done without thinking about models | A simple assistant: type a request, get the answer and one line on how it was served. Routing LOCAL → CACHE → LLM within the policy happens behind the scenes; the full EcoReceipt is one click away |
+
+Each role has its own account (see *Accounts* below).
 
 ## Features
 **Manager**
@@ -24,14 +26,15 @@ Companies send almost every request to one large default model at full reasoning
 - **WaterTrap**: flags any of energy / carbon / water that rises while another falls, with the numbers.
 - **ReboundGuard**: `N_max = N_current × E_current / E_candidate` for energy, carbon *and* water. Compares per-request impact with total impact at a chosen usage growth.
 - **Company policy** (`data/policy.json`, versioned): approved configs, baseline config and length, quality tolerances, max latency, environmental priority (energy / carbon / water), and whether WaterTrap blocks a switch.
-- **Usage**: session log of employee requests and LLM calls avoided.
+- **Usage**: log of employee requests and LLM calls avoided (`data/usage_log.jsonl`, gitignored; no prompt text is stored).
 
 **Employee**
 - **Classification**: local rules, **0 LLM calls**. Outputs task, difficulty and output-length bucket.
 - **Routing**: LOCAL (deterministic: arithmetic, unit conversion) → CACHE (real LIVE answers only) → LLM.
   - The LLM step uses **approved configs only**, filtered by the task-benchmark quality floor and the latency SLA, and picks the lowest impact under the chosen priority.
   - If no approved config qualifies, the result is **NO ELIGIBLE CONFIGURATION** (or INSUFFICIENT DATA). It never falls back to an unapproved config.
-- **EcoReceipt**: classification, route, config and why, LLM calls used/avoided, energy / carbon / water vs **Baseline A and B**, snapshot date and alignment, uncertainty (± std), LIVE / SIMULATION, and an efficiency tip.
+- **Simple view**: the answer, plus one line such as "Answered instantly, without any AI" or "Grok 3 mini · about 98% less energy than the company default". SIMULATION is always labelled.
+- **EcoReceipt** (under *Details*, collapsed by default): classification, route, config and why, LLM calls used/avoided, energy / carbon / water vs **Baseline A and B**, snapshot date and alignment, uncertainty (± std), LIVE / SIMULATION, and an efficiency tip.
 
 ## Architecture
 ```
@@ -45,7 +48,7 @@ Companies send almost every request to one large default model at full reasoning
 │ prompt → classify (local rules, 0 LLM calls) → LOCAL? → CACHE? → LLM     │
 │          select_config(policy, task, difficulty, length) on same date    │
 │          none eligible → NO ELIGIBLE CONFIGURATION (no call, no fallback)│
-│          execute: LIVE (exact dated API ID + effort) | SIMULATION        │
+│          execute: LIVE (xAI Grok, same API ID + effort) | SIMULATION     │
 │          → EcoReceipt (route, config, why, Baseline A / B, alignment)    │
 └──────────────────────────────────────────────────────────────────────────┘
         both use: data/processed/profiles.parquet  (date × config × length)
@@ -58,9 +61,10 @@ Companies send almost every request to one large default model at full reasoning
 | `src/ecomind/greenproof.py` | `evaluate_switch()`, `task_quality()`, `watertrap()`, `rebound()`, `rebound_all()` |
 | `src/ecomind/classifier.py` | `classify(text)` → task, difficulty, length bucket, deterministic |
 | `src/ecomind/local_tools.py` | `solve()` (safe AST arithmetic, unit conversion) |
-| `src/ecomind/llm.py` | `live_match()`, `live_available()`, `call_live()`, `load_dotenv()` |
+| `src/ecomind/llm.py` | `live_match()`, `live_available()`, `call_live()` (xAI Grok, OpenAI-compatible API), `load_dotenv()` |
+| `src/ecomind/auth.py` | `login()`, `demo_accounts()` (two accounts) |
 | `src/ecomind/router.py` | `route_request()`, `select_config()`, `Cache`, `Receipt` |
-| `app/streamlit_app.py` | the two-role UI |
+| `app/streamlit_app.py` | login + the two-role UI |
 | `eval/run_eval.py` | reproducible evaluation → `eval/results*.md` |
 
 ## Dataset usage
@@ -87,9 +91,19 @@ python eval/run_eval.py eval/prompts.csv               # -> eval/results.md
 python eval/run_eval.py eval/independent_prompts.csv   # -> eval/results_independent_prompts.md
 ```
 
+## Accounts
+| Username | Role | Password |
+|---|---|---|
+| `manager` | AI Manager (GreenProof, ReboundGuard, Company policy, Usage) | `ECOMIND_MANAGER_PASSWORD` in `.env` |
+| `employee` | Employee (AI Assistant) | `ECOMIND_EMPLOYEE_PASSWORD` in `.env` |
+
+If a password is not set, the prototype demo password applies (`manager-demo` / `employee-demo`) and the login page says so. Set both in `.env` before showing the app to anyone else. This is a prototype login (two fixed accounts, no user database).
+
 ## LIVE vs SIMULATION
-- **SIMULATION** (default, and the mode of every result in this repo): no API call is made. The answer is a labelled placeholder, and the footprint is the dataset estimate for the chosen config. Placeholders are **never cached**.
-- **LIVE** (optional): copy `.env.example` to `.env`, set `OPENAI_API_KEY`, and tick *Live mode* in the Manager policy. A dataset footprint is attributed to a live call **only** for the exact dated API IDs in the CSV (`gpt-5-2025-08-07`, `gpt-5-mini-2025-08-07`, `gpt-5-nano-2025-08-07`) **with the same reasoning effort**. In live mode the router only considers such configs. Each live call counts as 1 LLM call, and only LIVE answers can be served from CACHE.
+- **Models: xAI Grok.** The default policy approves the four Grok configs that have rows on the dataset's latest snapshot: Grok 3 mini Reasoning (high), Grok 3 mini Reasoning (high) Fast, Grok 3 Fast, Grok 4. The baseline stays GPT-5 (high) at Long, i.e. "what the company does today".
+- **SIMULATION** (when no key is set, and the mode of every result in this repo): no API call is made. The Employee sees a labelled "SIMULATION" notice, and the footprint is the dataset estimate for the chosen config. Placeholders are **never cached**. `eval/run_eval.py` always runs in SIMULATION.
+- **LIVE**: copy `.env.example` to `.env` and set `XAI_API_KEY` (from console.x.ai; the xAI API is pay-per-use). *Live mode* is on by default in the Manager policy. A dataset footprint is attributed to a live call **only** when the called API ID is the one in the CSV row **with the same reasoning effort**: `grok-3-mini-beta` and `grok-3-mini-fast-beta` (effort high), `grok-3-fast-beta` and `grok-4-0709` (no effort parameter). The ID is never swapped for a newer model; if xAI no longer serves it, the call fails, the Employee sees "the AI service did not answer", and no footprint is claimed. The GPT-5 IDs (`gpt-5-2025-08-07`, `-mini-`, `-nano-`) still work with `OPENAI_API_KEY` if the Manager approves them. Each live call counts as 1 LLM call, and only LIVE answers can be served from CACHE.
+- **No LIVE Grok call has been made yet**: the Grok endpoints are implemented and unit-tested with the API stubbed, not against the real API.
 - All footprints are dataset estimates: **inferred, not measured**.
 
 ## Decision rules and calculations
@@ -111,30 +125,33 @@ python eval/run_eval.py eval/independent_prompts.csv   # -> eval/results_indepen
 - **Counting.** Every LLM call is counted. LOCAL / CACHE avoid an LLM call, but their own energy is **not covered by the dataset (small, not zero)**.
 
 ## Evaluation (SIMULATION — dataset estimates, no API call made)
-Full reports: [eval/results.md](eval/results.md) (30 team-written dev prompts) and [eval/results_independent_prompts.md](eval/results_independent_prompts.md) (20 held-out prompts, labelled by the team). Policy v1: baseline GPT-5 (high), Long, priority energy, SLA 30 s.
+Full reports: [eval/results.md](eval/results.md) (30 team-written dev prompts) and [eval/results_independent_prompts.md](eval/results_independent_prompts.md) (20 held-out prompts, labelled by the team). Default policy v1: approved = 4 Grok configs, baseline GPT-5 (high), Long, priority energy, SLA 45 s.
 
 | | Dev set (30) | Independent set (20) |
 |---|---|---|
-| Route accuracy vs labels | 100% (30/30)* | 75% (15/20) |
+| Route accuracy vs labels | 93% (28/30)* | 60% (12/20) |
 | Task accuracy vs labels | 100% (30/30) | 45% (9/20) |
 | Task success LOCAL | 6/6 exact | not measured (no reference answers) |
 | Task success LLM | not measured (no LIVE answers) | not measured (no LIVE answers) |
 | LLM calls actually made | 0 | 0 |
-| LLM calls EcoMind would make vs baselines | 22 vs 30 | 19 vs 20 |
+| LLM calls EcoMind would make vs baselines | 20 vs 30 | 16 vs 20 |
 | Local executions / cache hits | 6 / 0 | 1 / 0 |
-| Not executed (NO ELIGIBLE CONFIGURATION) | 2 | 0 |
-| Energy, served prompts, vs Baseline A | 47.41 vs 596.72 Wh (−92.1%) | 43.97 vs 426.23 Wh (−89.7%) |
-| Energy, LLM-routed, vs A / vs B | −89.9% / −89.9% | −89.1% / −89.3% |
-| Benchmark-quality gap (mean / worst) | −15.9 / −27.0 pts | −13.6 / −24.0 pts |
+| Not executed (NO ELIGIBLE CONFIGURATION) | 4 | 3 |
+| Energy, served prompts, vs Baseline A | 48.37 vs 554.10 Wh (−91.3%) | 44.63 vs 362.29 Wh (−87.7%) |
+| Energy, LLM-routed, vs A / vs B | −88.7% / −88.6% | −86.9% / −87.1% |
+| Benchmark-quality gap (mean / worst) | −15.2 / −27.0 pts | −11.9 / −13.0 pts |
 
 Carbon and water follow in the reports.
 
 What the results mean:
-- \* Dev route accuracy is 30/30 after we updated 4 dev labels to the new behaviour (#15 and #30: ESCALATE → NO ELIGIBLE CONFIGURATION; #27 and #29: CACHE → LLM, because SIMULATION placeholders are no longer cached). Before that update it was 26/30. This figure checks consistency with our own rules, not generalisation.
+- \* The dev labels were last updated for the earlier GPT-5 policy (#15 and #30: ESCALATE → NO ELIGIBLE CONFIGURATION; #27 and #29: CACHE → LLM), where dev route accuracy was 30/30. They were **not** relabelled for Grok: the 2 misses (#19, #20, long-context summaries) are now NO ELIGIBLE CONFIGURATION because every Grok config is below the long-context quality floor. This figure checks consistency with our own rules, not generalisation.
+- **Why the SLA is 45 s.** In the dataset the Grok 3 mini configs take 33–40 s to the first token at Medium length. With the earlier 30 s SLA, 11 of the 20 independent prompts got NO ELIGIBLE CONFIGURATION (route 4/20). We chose 45 s as the shipped default; the Manager can change it in *Company policy*.
+- **Switching to Grok** (from GPT-5 configs) lowered independent route accuracy from 15/20 to 12/20: three prompts (#9 translation, #11 and #19 summaries) have no Grok config within the quality floor, so they are not served.
 - The dev labels were written by the team that wrote the rules, so dev accuracy is optimistic.
 - The independent set (20 prompts) is much harder for the rule-based classifier, and its labels were not changed:
-  - Route 15/20: 4 of the 5 LOCAL-labelled prompts are arithmetic or conversions written in natural language (#4, #8, #12, #17) and went to the LLM. The local rules only catch bare expressions and `convert X to Y`.
-  - #15 (review 180 contracts) was labelled NO ELIGIBLE CONFIGURATION but was served by GPT-5 mini (medium) at Long.
+  - Route 12/20: 4 of the 5 LOCAL-labelled prompts are arithmetic or conversions written in natural language (#4, #8, #12, #17) and went to the LLM. The local rules only catch bare expressions and `convert X to Y`.
+  - #15 (review 180 contracts) was labelled NO ELIGIBLE CONFIGURATION but was served by Grok 3 mini Reasoning (high) at Long.
+  - #9, #11 and #19 (labelled LLM) got NO ELIGIBLE CONFIGURATION (see above).
   - Task 9/20: most misses fall back to `general`.
   - These misses are reported, not tuned away.
 - Savings exclude prompts that were not served.
@@ -142,12 +159,15 @@ What the results mean:
 ## Demo video
 [demo/EcoMind_demo_FR.mp4](demo/EcoMind_demo_FR.mp4): a 1-minute screen recording, in French, of the app running (Manager → policy change → Employee → EcoReceipt, SIMULATION mode).
 The narration uses a synthetic Windows French voice (Microsoft Hortense).
+**It shows the earlier version** (GPT-5 policy, role selector, full receipt on screen), before the Grok switch, the accounts and the simplified Employee view.
 
 ## Limitations
 - Benchmark scores are a proxy. They do not guarantee quality on an individual prompt, and per-prompt LLM task success was not measured (no LIVE run).
 - Footprints are modelled by the dataset, not measured. Mean ± std is modelled dispersion, not a confidence interval.
-- The rule-based classifier is simple by design (0 LLM calls) and misses phrasings: on the independent set it gets 15/20 routes and 9/20 tasks, and misses natural-language arithmetic and conversions.
+- The rule-based classifier is simple by design (0 LLM calls) and misses phrasings: on the independent set it gets 12/20 routes and 9/20 tasks, and misses natural-language arithmetic and conversions.
 - The cache uses exact matches after normalisation (no semantic matching), is in-memory per session, and only stores LIVE answers.
+- Grok coverage: Grok 4 has only Short rows on the latest snapshot, and no Grok config reaches the quality floor for long-context summaries or medium-length writing, so those requests are not served by default.
+- Login is a prototype: two fixed accounts, passwords from `.env`.
 - The dataset only covers configs it lists. Local and cache energy is not covered.
 - The independent evaluation set is small (20 prompts) and was labelled by the same team, not externally.
 

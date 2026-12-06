@@ -14,6 +14,7 @@ Quality gap: benchmark proxy (chosen config - baseline on the task benchmarks, s
 Run:  python eval/run_eval.py [eval/prompts.csv] [output.md]
 """
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -29,7 +30,8 @@ NOT_SERVED = ("NO ELIGIBLE CONFIGURATION", "INSUFFICIENT DATA")
 
 
 def evaluate(csv: Path, out: Path):
-    df, policy = load_profiles(), load_policy()
+    # Evaluations are always SIMULATION: no API call, no cost, reproducible.
+    df, policy = load_profiles(), replace(load_policy(), live_mode=False)
     prompts = pd.read_csv(csv, keep_default_na=False)
     has_ref = "expected_answer" in prompts.columns
     cache, rows = Cache(), []

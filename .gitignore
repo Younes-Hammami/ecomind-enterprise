@@ -8,3 +8,4 @@ __pycache__/
 !.env.example
 .venv/
 ~$*
+data/usage_log.jsonl
