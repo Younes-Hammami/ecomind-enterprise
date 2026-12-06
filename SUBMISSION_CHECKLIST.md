@@ -1,20 +1,21 @@
-# Submission checklist
+# MindShift 3.0 pre-selection checklist
 
-**BLOCKER: the 8 official MindShift 3.0 pre-selection criteria were not provided** in the brief or in this repository, so this checklist does not reproduce them. The 8 items below are the deliverables the brief asked for. Once you have the official list, map each criterion to these rows.
+Checked against the 8 official pre-selection criteria. "Done" means it was run and verified in this repository.
 
-Status as of the last commit. "Done" means it was run and verified in this repository.
-
-| # | Item | Status | Evidence |
+| # | Official criterion | Status | Evidence |
 |---|---|---|---|
-| 1 | Working product: Manager (GreenProof / WaterTrap / ReboundGuard / policy) and Employee (LOCAL → CACHE → LLM, EcoReceipt) | **Done** | `pytest -q` passes. Streamlit AppTest flow passed: Manager → policy change (SLA 90 s, v2) → Employee → EcoReceipt (NO ELIGIBLE → GPT-5 mini (high)). |
-| 2 | Scientific rigour: same date and length, ≤ 7-day fallback, no length substitution, missing = unknown, LIVE only for exact API IDs | **Done** | Tests in `tests/test_core.py`. The `gpt-5.1` mis-attribution and the unknown-latency bug were fixed. |
-| 3 | Reproducible evaluation with baselines A / B | **Done (SIMULATION only)** | `eval/results.md`, `eval/results_independent_prompts.md`. LLM task success is **not measured** (no LIVE answers). The independent set has only 3 prompts. |
-| 4 | Documentation: README, DATA_DISCLOSURE, .env.example, LICENSE, requirements, .gitignore | **Done** | Root of the repository. Team names are still placeholders `[Name A]` / `[Name B]`. |
-| 5 | Slide deck (≤ 10 slides, verified numbers only) | **Done** | `slides/EcoMind_Enterprise_MindShift3.pptx` (10 slides, EN). Validated and visually checked. Team names are still placeholders. |
-| 6 | Demo video | **Not done** | Must be recorded by hand following `DEMO_RECORDING.md`. No video exists. |
-| 7 | Public GitHub repository | **Blocker** | `gh` is installed but not logged in. Run `gh auth login`, then the push commands in the handover. |
-| 8 | No secrets or raw data in git | **Done locally** | `git ls-files` shows no `.env`, no `data/raw/`, no dataset CSV; only the two eval prompt CSVs. The derived `data/processed/profiles.parquet` is tracked; confirm with the organisers that publishing it is allowed. |
+| 1 | GitHub repository accessible via its link | **Blocker** | Not pushed yet. `gh` is installed but not logged in, and pushing was put on hold. Needs `gh auth login`, then `gh repo create ecomind-enterprise --public --source . --push`, then opening the link logged out to confirm access. |
+| 2 | README describing the project and how to run / reproduce it | **Done** | [README.md](README.md): problem, users, features, architecture, dataset usage, PowerShell setup / run / test / eval commands, baselines, calculations, LIVE vs SIMULATION, limitations, team. |
+| 3 | Dependency list + licence file | **Done** | [requirements.txt](requirements.txt) (`pip check`: no broken requirements), [LICENSE](LICENSE) (MIT). |
+| 4 | Working prototype that launches | **Done** | `streamlit run app/streamlit_app.py` starts (health endpoint 200). The Streamlit AppTest flow passed: Manager → policy change → Employee → EcoReceipt. `pytest -q`: all tests pass. |
+| 5 | Recorded demo | **Not done** | No video exists. Record it by hand following [DEMO_RECORDING.md](DEMO_RECORDING.md). |
+| 6 | Presentation slides | **Done** | [slides/EcoMind_Enterprise_MindShift3.pptx](slides/EcoMind_Enterprise_MindShift3.pptx): 10 slides, EN, verified numbers only, validated and visually checked. |
+| 7 | Addresses AI's environmental footprint or impact / quality / performance trade-offs | **Done** | GreenProof (quality vs latency vs impact), WaterTrap (energy / carbon / water trade-offs), ReboundGuard (per-request vs total), router quality floor + latency SLA. Slide 9 shows the energy saving next to the quality given up. |
+| 8 | Uses `master_environmental_dataset.csv` | **Done** | The only source of benchmarks and footprints ([DATA_DISCLOSURE.md](DATA_DISCLOSURE.md)). It is processed by `src/ecomind/data.py` into `data/processed/profiles.parquet`. The raw CSV is not committed. |
 
-Other open points:
-- The language of the slides was not specified ([EN/FR]); they are in English.
-- The author / source of `eval/independent_prompts.csv` still needs to be confirmed in DATA_DISCLOSURE.md.
+**Summary:** 6 done, 1 not done (#5 demo video), 1 blocker (#1 GitHub link).
+
+Open points that don't block any criterion:
+- Publishing `data/processed/profiles.parquet` (derived from the organisers' CSV) in a public repo: confirm this is allowed.
+- `eval/independent_prompts.csv` still has 3 prompts. The new prompts mentioned for this revision were not found in the file.
+- All results are SIMULATION (no API key). LLM answer quality was not measured.
