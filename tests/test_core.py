@@ -10,6 +10,7 @@ from ecomind.data import _to_num, common_date, load_profiles  # noqa: E402
 from ecomind.greenproof import FAIL, INSUFFICIENT, PASS, evaluate_switch, rebound, rebound_all  # noqa: E402
 from ecomind import llm  # noqa: E402
 from ecomind.llm import live_match  # noqa: E402
+from ecomind.llm import load_dotenv as real_load_dotenv  # unpatched, for the loader test  # noqa: E402
 from ecomind.policy import Policy  # noqa: E402
 from ecomind import router  # noqa: E402
 from ecomind.router import NO_ELIGIBLE, Cache, route_request  # noqa: E402
@@ -18,6 +19,14 @@ from ecomind.router import NO_ELIGIBLE, Cache, route_request  # noqa: E402
 # The pre-Grok GPT-5 policy: still used to test router logic on known dataset cases.
 GPT = ["GPT-5 (minimal)", "GPT-5 (low)", "GPT-5 (medium)", "GPT-5 (high)", "GPT-5 mini (minimal)",
        "GPT-5 mini (medium)", "GPT-5 mini (high)", "GPT-5 nano (minimal)", "GPT-5 nano (medium)"]
+
+
+@pytest.fixture(autouse=True)
+def no_real_api_calls(monkeypatch):
+    """Tests never use a real key from .env (no network, no cost). Tests that need LIVE stub it."""
+    monkeypatch.setattr(llm, "load_dotenv", lambda *a, **k: None)
+    for k in ("GEMINI_API_KEY", "XAI_API_KEY", "OPENAI_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
 
 
 @pytest.fixture(scope="module")
@@ -165,25 +174,43 @@ def test_rebound_all_metrics(df):
 
 # ---------- LIVE vs SIMULATION
 def test_live_match_requires_api_id_and_effort(df):
-    assert live_match(df, "GPT-5 (low)") == {"provider": "openai", "model": "gpt-5-2025-08-07",
-                                             "reasoning_effort": "low"}
+    assert live_match(df, "GPT-5 (low)").items() >= {"provider": "openai", "model": "gpt-5-2025-08-07",
+                                                     "reasoning_effort": "low", "proxy": False}.items()
     assert live_match(df, "Kimi K2 Thinking") is None
     assert live_match(df, "GPT-5.1 (high)") is None          # gpt-5.1-2025-11-13 is not whitelisted
 
 
 def test_grok_live_match(df):
-    assert live_match(df, "Grok 3 mini Reasoning (high)") == {"provider": "xai", "model": "grok-3-mini-beta",
-                                                              "reasoning_effort": "high"}
+    assert live_match(df, "Grok 3 mini Reasoning (high)").items() >= {
+        "provider": "xai", "model": "grok-3-mini-beta", "reasoning_effort": "high"}.items()
     assert live_match(df, "Grok 3 mini Reasoning (high) Fast")["model"] == "grok-3-mini-fast-beta"
-    assert live_match(df, "Grok 4") == {"provider": "xai", "model": "grok-4-0709", "reasoning_effort": None}
+    assert live_match(df, "Grok 4").items() >= {"provider": "xai", "model": "grok-4-0709",
+                                                "reasoning_effort": None}.items()
     assert live_match(df, "Grok 3 Fast")["reasoning_effort"] is None
-    for c in Policy().allowed_configs:                       # default policy = Grok, all live-capable
-        assert live_match(df, c)["provider"] == "xai"
+    assert not live_match(df, "Grok 4")["proxy"]
 
 
-def test_default_policy_serves_grok(df):
+def test_gemini_proxy_is_declared(df):
+    ep = live_match(df, "Gemini 2.5 Pro (AI Studio)")
+    assert ep["proxy"] and ep["provider"] == "gemini" and ep["dataset_api_id"] == "gemini-2.5-pro"
+    assert live_match(df, "Gemini 2.5 Flash (Vertex)")["model"] == "gemini-3.5-flash-lite"
+    for c in Policy().allowed_configs:                       # default policy = Gemini, all callable
+        assert live_match(df, c)["provider"] == "gemini"
+
+
+def test_default_policy_serves_gemini(df):
     r = route_request("Draft a short email confirming Tuesday's meeting", Policy(live_mode=False), df, Cache())
-    assert r.route == "LLM" and r.config.startswith("Grok") and r.baseline is not None
+    assert r.route == "LLM" and r.config.startswith("Gemini") and r.baseline is not None
+    assert r.execution == "SIMULATION" and not r.proxy and r.answered_by is None
+
+
+def test_proxy_receipt_says_not_attributable(df, monkeypatch):
+    monkeypatch.setattr(router, "live_available", lambda *a: True)
+    monkeypatch.setattr(router, "call_live", lambda ep, p, n: {"text": "Hi", "completion_tokens": 5,
+                                                               "reasoning_tokens": 0})
+    r = route_request("Draft a short email confirming Tuesday's meeting", Policy(), df, Cache())
+    assert r.execution == "LIVE" and r.proxy and r.answered_by.startswith("gemini-3")
+    assert "PROXY" in r.footprint_basis and "NOT attributable" in r.footprint_basis
 
 
 def test_live_error_claims_no_answer(df, monkeypatch):
@@ -211,6 +238,7 @@ def test_accounts(monkeypatch):
 def test_no_key_means_simulation(df, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("XAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(llm, "load_dotenv", lambda *a, **k: None)   # ignore a local .env
     r = route_request("Draft a short email confirming Tuesday's meeting", Policy(live_mode=True), df, Cache())
     assert r.execution == "SIMULATION" and r.llm_calls == 0
@@ -231,7 +259,7 @@ def test_dotenv_loader_never_overrides(tmp_path, monkeypatch):
     f.write_text("# comment\nECOMIND_TEST_A=from_file\nECOMIND_TEST_B='quoted'\n")
     monkeypatch.setenv("ECOMIND_TEST_A", "already_set")
     monkeypatch.delenv("ECOMIND_TEST_B", raising=False)
-    llm.load_dotenv(f)
+    real_load_dotenv(f)
     import os
     assert os.environ["ECOMIND_TEST_A"] == "already_set" and os.environ["ECOMIND_TEST_B"] == "quoted"
     monkeypatch.delenv("ECOMIND_TEST_B")

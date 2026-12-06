@@ -47,6 +47,8 @@ class Receipt:
     candidates: list = field(default_factory=list)
     notes: list = field(default_factory=list)
     tip: str | None = None
+    answered_by: str | None = None   # model that actually produced a LIVE answer
+    proxy: bool = False              # True: footprint is the dataset estimate of a different model
 
     def to_dict(self):
         return asdict(self)
@@ -229,8 +231,15 @@ def route_request(prompt: str, policy: Policy, df: pd.DataFrame, cache: Cache) -
             basis = "LIVE call failed: no footprint attributed."
         if res is not None:
             answer, execution, calls = res["text"], "LIVE", 1
-            basis = (f"Dataset estimate for matched config ({endpoint['model']}, "
-                     f"effort={endpoint['reasoning_effort'] or 'n/a'}, {length} bucket). Inferred, not measured.")
+            if endpoint.get("proxy"):
+                basis = (f"PROXY estimate: dataset footprint of {cfg} ({endpoint['dataset_api_id']}, {length} bucket). "
+                         f"The answer came from {endpoint['model']}, which is not in the dataset: this footprint is "
+                         "NOT attributable to the model that answered. Inferred, not measured.")
+                notes.append(f"{endpoint['dataset_api_id']} is no longer served to new API keys; "
+                             f"{endpoint['model']} answered instead (declared proxy).")
+            else:
+                basis = (f"Dataset estimate for matched config ({endpoint['model']}, "
+                         f"effort={endpoint['reasoning_effort'] or 'n/a'}, {length} bucket). Inferred, not measured.")
             notes.append(f"Actual completion tokens: {res['completion_tokens']} "
                          f"(estimate assumes {LENGTH_TOKENS[length]}).")
             cache.put(prompt, policy, answer, cfg, execution)
@@ -244,7 +253,10 @@ def route_request(prompt: str, policy: Policy, df: pd.DataFrame, cache: Cache) -
         tip = "Asking for a shorter answer ('brief', 'one paragraph') lets EcoMind pick a smaller output budget."
     elif cls["difficulty"] == "high":
         tip = "If you only need a quick answer, say so: lower difficulty allows a lighter reasoning effort."
+    live_ok = execution == "LIVE"
     return Receipt(route="LLM", execution=execution, footprint_basis=basis, answer=answer, config=cfg,
+                   answered_by=endpoint["model"] if live_ok else None,
+                   proxy=bool(live_ok and endpoint.get("proxy")),
                    date_used=d.date().isoformat(), estimate=est, baseline=base_a, baseline_b=base_b,
                    avoided=_avoided(base_a, est) if base_a else None,
                    savings=_savings(est, base_a, base_b) if base_a else None, alignment=align,

@@ -1,6 +1,6 @@
 # Demo recording script (about 4 minutes)
 
-> **The demo video exists:** [demo/EcoMind_demo_FR.mp4](demo/EcoMind_demo_FR.mp4). It is about 1 minute, in French, with narration in a synthetic Windows French voice (Microsoft Hortense), recorded from the running app in SIMULATION mode. That video shows the earlier version (GPT-5 policy, role selector); this script matches the current app (Grok policy, two accounts, simple Employee view). This file is the longer screen-by-screen script (about 4 minutes), for a manual recording with your own voice if you want one. Every number below is verified in [DEMO.md](DEMO.md). All Employee answers are **SIMULATION** (no API call).
+> **The demo video exists:** [demo/EcoMind_demo_FR.mp4](demo/EcoMind_demo_FR.mp4). It is about 1 minute, in French, with narration in a synthetic Windows French voice (Microsoft Hortense), recorded from the running app in SIMULATION mode. That video shows the earlier version (GPT-5 policy, role selector); this script matches the current app (Gemini policy, two accounts, simple Employee view). This file is the longer screen-by-screen script (about 4 minutes), for a manual recording with your own voice if you want one. Every number below is verified in [DEMO.md](DEMO.md). All Employee answers are **SIMULATION** (no API call).
 
 ## Before recording
 ```powershell
@@ -9,7 +9,7 @@ Remove-Item data\policy.json -ErrorAction SilentlyContinue   # start from the de
 streamlit run app/streamlit_app.py
 ```
 - Browser at 100% zoom, window about 1600×900, wide layout.
-- Without `XAI_API_KEY` in `.env`, the sidebar shows **Mode: SIMULATION**. Sign in as `manager` / `manager-demo` (sidebar: **Policy v1 · objective: energy · baseline: GPT-5 (high) (Long)**).
+- With `GEMINI_API_KEY` in `.env` the sidebar shows **Mode: LIVE (real Gemini answers)**; without it, **Mode: SIMULATION**. The figures below are the same in both modes. Sign in as `manager` / `manager-demo` (sidebar: **Policy v1 · objective: energy · baseline: GPT-5 (high) (Long)**).
 
 ## Screen 1: Title (0:00–0:15)
 Show the slide deck title (`slides/EcoMind_Enterprise_MindShift3.pptx`, slide 1), or the app's sidebar.
@@ -43,15 +43,16 @@ Run step 1 again (GPT-5 (high) → GPT-5 (low), agentic, Long). Then open tab **
 **Sign out**, then sign in as `employee` / `employee-demo`. The screen is just a request box: point out that the employee sees no numbers unless they open *Details*.
 1. Type `125 x 8` → **Send** → answer **1000**, "⚡ Answered instantly on our side, without any AI." (LOCAL, 0 LLM calls).
 2. Type `Draft a short email confirming Tuesday's meeting` → **Send**.
-   - Blue **SIMULATION** notice (no API key), then "🌱 Grok 3 mini Reasoning (high) · about 98% less energy than the company default".
-   - Open **Details (EcoReceipt)**: energy **0.32 Wh** vs Baseline A **21.31 Wh** (GPT-5 (high), Long) and Baseline B **18.44 Wh** (GPT-5 (high), Short), snapshot 2026-11-18, ✅ aligned; length part 2.87 Wh, config part 18.12 Wh.
-3. **Send** the same email again → still **SIMULATION**.
-   > "Simulated placeholders are never cached; CACHE only serves real LIVE answers."
-4. Type `Write a Python function that parses ISO dates and handles edge cases` → **Send** → "No approved AI can answer this within your company's rules" (**NO ELIGIBLE CONFIGURATION**, 0 LLM calls, no fallback). In *Details*, the candidate table shows the Grok 3 mini configs at 55.5 < quality floor 59.0.
+   - LIVE: a real email, then "🌱 Answered by gemini-3.5-flash-lite · routed as Gemini 2.5 Flash (Vertex): about 92% less energy than the company default (proxy estimate)". Without a key: a **SIMULATION** notice.
+   - Open **Details (EcoReceipt)**: energy **1.80 Wh** vs Baseline A **21.31 Wh** (GPT-5 (high), Long) and Baseline B **18.44 Wh** (GPT-5 (high), Short), snapshot 2026-11-18, ✅ aligned; length part 2.87 Wh, config part 16.63 Wh. Point at the *Footprint basis* line: PROXY, not attributable to the model that answered.
+3. **Send** the same email again → LIVE: "♻️ answer reused, no new AI call" (CACHE, 0 calls). Without a key: SIMULATION again (placeholders are never cached).
+4. Type `Write a Python function that parses ISO dates and handles edge cases` → **Gemini 2.5 Pro (AI Studio)**, Medium, 1.81 Wh. In *Details*, the candidate table shows Flash at 54.5 < quality floor 59.0, so only Pro qualifies.
+   > "The right AI: the hard coding task gets the stronger model."
+5. Type `Automate a weekly workflow that exports sales data and emails a summary` → "No approved AI can answer this within your company's rules" (**NO ELIGIBLE CONFIGURATION**, 0 LLM calls, no fallback).
 
 ## Screen 5: Policy loop (2:50–3:30)
 1. Sign out → `manager` → **Company policy** → *Allowed gap — high* = **10** → **Save policy**. Show the sidebar version going up.
-2. Sign out → `employee` → send the ISO-date prompt again → **Grok 3 mini Reasoning (high) Fast**, Medium: **2.78 Wh** vs Baseline A 21.31 Wh (−87.0%) and Baseline B 21.72 Wh (−87.2%).
+2. Sign out → `employee` → send the ISO-date prompt again → now **Gemini 2.5 Flash (Vertex)**, Medium: **1.61 Wh** (−92.5% vs Baseline A) instead of 1.81 Wh.
 
 > "The Manager's policy change changed the very next employee route."
 
@@ -60,7 +61,7 @@ Sign out → `manager` → tab **Usage**: requests, LLM calls avoided, Wh / g av
 
 ## Screen 7: Results and limits (3:45–4:00)
 Show slide 9 (or `eval/results.md`). Say the labels out loud:
-> "SIMULATION, dataset estimates: 20 LLM calls instead of 30, −91.3% estimated energy vs Baseline A on the 26 served dev prompts, benchmark-quality proxy −15.2 points on average. Footprints are inferred, not measured, and LLM answer quality was not measured without LIVE answers."
+> "SIMULATION, dataset estimates: 22 LLM calls instead of 30, −93.8% estimated energy vs Baseline A on the 28 served dev prompts, benchmark-quality proxy −14.5 points on average. Footprints are inferred, not measured, and LLM answer quality was not measured without LIVE answers."
 
 ## After recording
 - Restore the default policy: `Remove-Item data\policy.json`. Clear the usage log if you want: `Remove-Item data\usage_log.jsonl`.

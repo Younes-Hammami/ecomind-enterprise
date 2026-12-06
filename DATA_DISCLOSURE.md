@@ -21,10 +21,11 @@ This lists only the sources actually used by EcoMind Enterprise.
 - No personal or customer data is used. The cache stores a hash of the prompt, not the prompt text.
 
 ## 3. External APIs
-- **xAI Grok API** (default) and **OpenAI API** (only if the Manager approves GPT-5 configs): used only in LIVE mode with the team's own key. **No LIVE call was made for any result reported in this repository**; all reported results are SIMULATION.
+- **Google Gemini API** (default; via its OpenAI-compatible endpoint), and **xAI** / **OpenAI** only if the Manager approves those configs: used only in LIVE mode with the team's own key. Prompts typed in LIVE mode are sent to Google. **No evaluation result in this repository uses a LIVE call**; all reported results are SIMULATION. One LIVE functional check was run (2 Gemini calls, 2026-12-06).
+- **Gemini proxy**: the dataset's Gemini 2.5 models are no longer served to new API keys, so current Gemini models answer. Their footprint is shown as the Gemini 2.5 dataset estimate, labelled PROXY and not attributable to the model that answered.
 
 ## 4. Software and tools
-- Python libraries listed in `requirements.txt` (pandas, numpy, pyarrow, streamlit, pytest, tabulate, optional openai — the `openai` client also calls xAI's OpenAI-compatible API). The slide deck was generated with pptxgenjs (Node.js), outside the app.
+- Python libraries listed in `requirements.txt` (pandas, numpy, pyarrow, streamlit, pytest, tabulate, optional openai — the `openai` client also calls the OpenAI-compatible Gemini and xAI APIs). The slide deck was generated with pptxgenjs (Node.js), outside the app.
 - An AI coding assistant (Claude Code) was used to implement and test changes, and to draft the documentation and slides. All reported figures come from scripts run on the dataset.
 
 No other dataset, benchmark source or web data was used.

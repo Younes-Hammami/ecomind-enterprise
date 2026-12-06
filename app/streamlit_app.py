@@ -50,7 +50,7 @@ if st.sidebar.button("Sign out"):
     for k in ("role", "user", "last", "gp"):
         st.session_state.pop(k, None)
     st.rerun()
-st.sidebar.caption("Mode: " + ("LIVE (real Grok answers)" if LIVE else "SIMULATION (no API key: no AI is called)"))
+st.sidebar.caption("Mode: " + ("LIVE (real Gemini answers)" if LIVE else "SIMULATION (no API key: no AI is called)"))
 if role == "AI Manager":
     st.sidebar.caption(f"Policy v{policy.version} · objective: {policy.objective} · "
                        f"baseline: {policy.baseline_config} ({policy.baseline_length})")
@@ -145,7 +145,7 @@ if role == "AI Manager":
             gh = g3.number_input("Allowed gap — high", value=float(gaps["high"]))
             block = st.checkbox("WaterTrap blocks switches (FAIL instead of warning)", value=p["block_on_tradeoff"])
             live = st.checkbox("Live mode (real API calls when a defensible match exists)", value=p["live_mode"],
-                               help=f"XAI_API_KEY detected: {live_available('xai')}")
+                               help=f"GEMINI_API_KEY detected: {live_available('gemini')}")
             if st.form_submit_button("Save policy", type="primary"):
                 save_policy(Policy(**{**p, "version": p["version"] + 1, "baseline_config": base,
                                       "allowed_configs": allowed, "objective": objective,
@@ -246,6 +246,9 @@ if role == "Employee":
             st.success("⚡ Answered instantly on our side, without any AI.")
         elif rc.route == "CACHE":
             st.success("♻️ Same question as before: answer reused, no new AI call.")
+        elif rc.route == "LLM" and pct is not None and rc.proxy:
+            st.caption(f"🌱 Answered by {rc.answered_by} · routed as {rc.config}: about {pct:.0f}% less "
+                       f"{policy.objective} than the company default (proxy estimate, see Details)")
         elif rc.route == "LLM" and pct is not None:
             st.caption(f"🌱 {rc.config} · about {pct:.0f}% less {policy.objective} than the company default "
                        "(dataset estimate)")

@@ -26,21 +26,21 @@ class Policy:
     version: int = 1
     baseline_config: str = "GPT-5 (high)"          # what the company uses today for everything
     baseline_length: str = "Long"                  # no length control today
-    # Approved models: the xAI Grok configs that have dataset rows on the latest snapshot
+    # Approved models: the Gemini configs of the dataset (answered LIVE by current Gemini models,
+    # footprint shown as a declared proxy - see llm.PROXY_API_IDS)
     allowed_configs: list[str] = field(default_factory=lambda: [
-        "Grok 3 mini Reasoning (high)", "Grok 3 mini Reasoning (high) Fast", "Grok 3 Fast", "Grok 4"])
+        "Gemini 2.5 Flash (Vertex)", "Gemini 2.5 Pro (AI Studio)"])
     objective: str = "energy"                      # energy | carbon | water
     max_quality_drop: float = 5.0                  # GreenProof: points on the task benchmarks
     # Router: allowed task-quality gap vs baseline, by estimated difficulty
     quality_gap_by_difficulty: dict = field(default_factory=lambda: {"low": 30.0, "medium": 15.0, "high": 5.0})
-    max_ttft_s: float = 45.0                       # latency SLA (time to first token); 45 s so Grok 3 mini
-                                                   # (33-40 s at Medium length in the dataset) can serve
+    max_ttft_s: float = 30.0                       # latency SLA (time to first token)
     block_on_tradeoff: bool = False                # WaterTrap: FAIL instead of WARN
     reference_date: str = "latest"                 # or "YYYY-MM-DD"
     max_gap_days: int = 7
     cache_ttl_hours: int = 24
     live_mode: bool = True                         # call the real API when a defensible match exists
-                                                   # AND a key is set (XAI_API_KEY); otherwise SIMULATION
+                                                   # AND a key is set (GEMINI_API_KEY); otherwise SIMULATION
 
 
 def load_policy(path: Path = POLICY_PATH) -> Policy:

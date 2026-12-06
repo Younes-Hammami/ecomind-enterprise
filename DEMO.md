@@ -1,8 +1,8 @@
 # Demo script (about 4 min) — every number verified on the CSV, snapshot 2026-11-18, Long
 
-Default policy: approved = 4 Grok configs, baseline GPT-5 (high) at Long, SLA 45 s. No API key → SIMULATION.
+Default policy: approved = Gemini 2.5 Flash (Vertex) + Gemini 2.5 Pro (AI Studio), baseline GPT-5 (high) at Long, SLA 30 s. Numbers below are the same with or without a key; with `GEMINI_API_KEY` the Employee also gets a real answer (proxy footprint, see README), without it a SIMULATION notice.
 
-**Login**: `manager` / `manager-demo` for steps 1–6, `employee` / `employee-demo` for steps 7–9 (or the passwords set in `.env`). *Sign out* in the sidebar to switch.
+**Login**: `manager` / `manager-demo` for steps 1–6, `employee` / `employee-demo` for steps 7–10 (or the passwords set in `.env`). *Sign out* in the sidebar to switch.
 
 **Manager → GreenProof**
 1. GPT-5 (high) → GPT-5 (low), task *agentic* → **PASS**: energy 21.31 → 6.38 Wh (−70.1%), agentic score 59.0 → 55.5.
@@ -16,11 +16,12 @@ Default policy: approved = 4 Grok configs, baseline GPT-5 (high) at Long, SLA 45
 
 **Employee** (simple view: answer + one line; the numbers below are under *Details (EcoReceipt)*)
 7. `125 x 8` → "Answered instantly … without any AI": LOCAL, answer 1000, 0 LLM calls.
-8. `Draft a short email confirming Tuesday's meeting` → **SIMULATION** notice, "Grok 3 mini Reasoning (high) · about 98% less energy than the company default". Details: Short, 0.32 Wh vs **Baseline A** 21.31 Wh (GPT-5 (high), Long) and **Baseline B** 18.44 Wh (GPT-5 (high), Short), all on 2026-11-18 (aligned). Split: length part 2.87 Wh, config part 18.12 Wh. Send it again → **SIMULATION again**: placeholders are never cached; CACHE only serves real LIVE answers.
-9. `Write a Python function that parses ISO dates and handles edge cases` → "No approved AI can answer this…": **NO ELIGIBLE CONFIGURATION**, 0 LLM calls, no fallback. Details: coding, high difficulty; the Grok 3 mini configs score 55.5 < quality floor 59.0 (baseline 64.0 − 5), Grok 3 Fast 40.0, Grok 4 has no Medium row on this date.
+8. `Draft a short email confirming Tuesday's meeting` → **Gemini 2.5 Flash (Vertex)**, Short: 1.80 Wh vs **Baseline A** 21.31 Wh (GPT-5 (high), Long, −91.5%) and **Baseline B** 18.44 Wh (GPT-5 (high), Short), all on 2026-11-18 (aligned). Split: length part 2.87 Wh, config part 16.63 Wh. Send it again → with a key: **CACHE**, 0 LLM calls; without a key: SIMULATION again (placeholders are never cached).
+9. `Write a Python function that parses ISO dates and handles edge cases` → **Gemini 2.5 Pro (AI Studio)**, Medium: 1.81 Wh vs Baseline A 21.31 Wh (−91.5%). *"The right AI: a hard coding task gets the stronger model."* Details: coding, high difficulty, quality floor 59.0 (baseline 64.0 − 5); Flash scores 54.5 (below), Pro 61.5.
+10. `Automate a weekly workflow that exports sales data and emails a summary` → "No approved AI can answer this…": **NO ELIGIBLE CONFIGURATION**, 0 LLM calls, no fallback. Details: agentic, quality floor 44.0; Flash 23.0, Pro 40.5.
 
 **Policy loop**
-10. Manager → Company policy → *Allowed gap — high* 5 → **10** → Save (v2) → Employee re-sends step 9 → **Grok 3 mini Reasoning (high) Fast**, Medium: 2.78 Wh vs Baseline A 21.31 Wh (−87.0%) and Baseline B 21.72 Wh (−87.2%). Length part −0.41 Wh (on this date GPT-5 (high) Medium uses slightly *more* than Long), config part 18.95 Wh.
-11. Manager → Usage tab: requests, LLM calls avoided, Wh / g avoided.
+11. Manager → Company policy → *Allowed gap — high* 5 → **10** → Save (v2) → Employee re-sends step 9 → now **Gemini 2.5 Flash (Vertex)**, Medium: 1.61 Wh (−92.5% vs A) instead of 1.81 Wh. *"The Manager accepted a bigger quality gap for hard tasks, so the lighter model now qualifies."*
+12. Manager → Usage tab: requests, LLM calls avoided, Wh / g avoided.
 
-Close with `eval/results.md` (**SIMULATION**, dataset estimates, 30 dev prompts): EcoMind would make 20 LLM calls instead of 30 (6 LOCAL, 4 NO ELIGIBLE CONFIGURATION, 0 actually made); on the 26 served prompts −91.3% estimated energy vs Baseline A; on the 20 LLM-routed prompts −88.7% vs A and −88.6% vs B (almost all from the config lever); benchmark-quality proxy −15.2 pts on average, worst −27.0 (within the policy gaps).
+Close with `eval/results.md` (**SIMULATION**, dataset estimates, 30 dev prompts): EcoMind would make 22 LLM calls instead of 30 (6 LOCAL, 2 NO ELIGIBLE CONFIGURATION, 0 actually made); on the 28 served prompts −93.8% estimated energy vs Baseline A; on the 22 LLM-routed prompts −92.1% vs A and −92.0% vs B (almost all from the config lever); benchmark-quality proxy −14.5 pts on average, worst −23.0 (within the policy gaps).
