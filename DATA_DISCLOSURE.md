@@ -5,6 +5,7 @@ This lists only the sources actually used by EcoMind Enterprise.
 ## 1. Organisers' dataset (the only source of benchmarks and footprints)
 - **File:** `master_environmental_dataset.csv`, provided by the MindShift 3.0 organisers.
 - **Not redistributed:** the raw CSV is gitignored (`data/raw/`) and must be obtained from the organisers.
+- **Version fingerprint:** SHA-256, size and row counts of the exact file used are in [data/DATASET_VERSION.md](data/DATASET_VERSION.md).
 - **Derived file committed:** `data/processed/profiles.parquet`. It holds the cleaned subset of columns used by the app, one row per date × config × output length. *Check with the organisers that sharing this derived file publicly is allowed; if not, remove it from the repository and rebuild it locally with `python -m src.ecomind.data`.*
 - **Columns used:**
   - `SnapshotDate`, `Model`, `API ID`, `Company`, `Size`, `Hardware`, `Host`, `length`, `Query Length`.
