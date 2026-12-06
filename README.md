@@ -146,8 +146,8 @@ What the dev-set results mean:
 - The independent evaluation set is very small (3 prompts).
 
 ## Team and contributions
-- **[Name A] — Developer A**: data pipeline (`data.py`), GreenProof / WaterTrap / ReboundGuard (`greenproof.py`), evaluation (`eval/`).
-- **[Name B] — Developer B**: Streamlit app (`app/`), policy (`policy.py`), classifier (`classifier.py`), router and EcoReceipt (`router.py`, `llm.py`, `local_tools.py`).
+- **Younes Hammami — Developer A**: data pipeline (`data.py`), GreenProof / WaterTrap / ReboundGuard (`greenproof.py`), evaluation (`eval/`).
+- **Yasmine Affes — Developer B**: Streamlit app (`app/`), policy (`policy.py`), classifier (`classifier.py`), router and EcoReceipt (`router.py`, `llm.py`, `local_tools.py`).
 
 Code changes in this revision were made with an AI coding assistant (see [DATA_DISCLOSURE.md](DATA_DISCLOSURE.md)).
 

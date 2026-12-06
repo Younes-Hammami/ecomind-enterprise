@@ -16,7 +16,7 @@ This lists only the sources actually used by EcoMind Enterprise.
 
 ## 2. Evaluation prompts
 - `eval/prompts.csv`: 30 synthetic prompts with labels (route, task), written by the team. The `expected_answer` column holds hand-computed results for the 6 deterministic prompts only.
-- `eval/independent_prompts.csv`: 3 prompts with labels, kept as a separate held-out set. Its labels were not edited by the developers of the routing rules. *[Author / source of this file: to be confirmed by the team.]*
+- `eval/independent_prompts.csv`: prompts with labels, written by Younes Hammami and Yasmine Affes and kept as a separate held-out set. It is not used to tune the rules, and its labels are never changed to match the router's output. It is not externally labelled: the same team wrote the routing rules.
 - No personal or customer data is used. The cache stores a hash of the prompt, not the prompt text.
 
 ## 3. External APIs
