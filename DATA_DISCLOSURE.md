@@ -23,7 +23,7 @@ This lists only the sources actually used by EcoMind Enterprise.
 - **OpenAI API:** used only in optional LIVE mode with the team's own key. **No LIVE call was made for any result reported in this repository**; all reported results are SIMULATION.
 
 ## 4. Software and tools
-- Python libraries listed in `requirements.txt` (pandas, numpy, pyarrow, streamlit, pytest, tabulate, optional openai). python-pptx was used to build the slide deck.
+- Python libraries listed in `requirements.txt` (pandas, numpy, pyarrow, streamlit, pytest, tabulate, optional openai). The slide deck was generated with pptxgenjs (Node.js), outside the app.
 - An AI coding assistant (Claude Code) was used to implement and test changes, and to draft the documentation and slides. All reported figures come from scripts run on the dataset.
 
 No other dataset, benchmark source or web data was used.
