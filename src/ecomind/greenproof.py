@@ -114,3 +114,19 @@ def rebound(e0: float, e1: float, n0: float, growth: list[float] | None = None) 
                           "new_total": [n0 * g * e1 for g in growth]})
     table["change_%"] = 100 * (table.new_total / table.baseline_total - 1)
     return {"break_even_volume": n0 * e0 / e1, "break_even_factor": e0 / e1, "table": table}
+
+
+def rebound_all(metrics: pd.DataFrame, n0: float, growth: float) -> pd.DataFrame:
+    """Energy, carbon AND water break-even from a GreenProof metrics table (same date, same length).
+    Per-request impact vs total impact at `growth` x today's volume."""
+    rows = []
+    for _, m in metrics.iterrows():
+        e0, e1 = float(m["current"]), float(m["candidate"])
+        be = e0 / e1 if e1 > 0 else math.inf
+        rows.append({"metric": m["metric"], "unit": m["unit"],
+                     "per_request_now": e0, "per_request_after": e1,
+                     "break_even_factor": be, "break_even_volume": n0 * be,
+                     "total_now": n0 * e0, "total_after": n0 * growth * e1,
+                     "total_change_%": 100 * (growth * e1 / e0 - 1),
+                     "rebound": growth > be})
+    return pd.DataFrame(rows)

@@ -12,13 +12,16 @@ import re
 import pandas as pd
 
 EFFORT = re.compile(r"\((minimal|low|medium|high)\)\s*$")
+# Only these exact dated IDs may carry a dataset footprint onto a LIVE call
+# (e.g. gpt-5.1-2025-11-13 is NOT one of them).
+LIVE_API_IDS = {"gpt-5-2025-08-07", "gpt-5-mini-2025-08-07", "gpt-5-nano-2025-08-07"}
 
 
 def live_match(df: pd.DataFrame, config: str) -> dict | None:
     """Return the live endpoint for a dataset config, or None if no defensible match."""
     m = EFFORT.search(config)
     ids = df.loc[df.config == config, "api_id"].unique()
-    if not m or len(ids) != 1 or not str(ids[0]).startswith("gpt-5"):
+    if not m or len(ids) != 1 or str(ids[0]) not in LIVE_API_IDS:
         return None
     return {"provider": "openai", "model": str(ids[0]), "reasoning_effort": m.group(1)}
 

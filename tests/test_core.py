@@ -7,10 +7,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ecomind.data import _to_num, common_date, load_profiles  # noqa: E402
-from ecomind.greenproof import FAIL, INSUFFICIENT, PASS, evaluate_switch, rebound  # noqa: E402
+from ecomind.greenproof import FAIL, INSUFFICIENT, PASS, evaluate_switch, rebound, rebound_all  # noqa: E402
 from ecomind.llm import live_match  # noqa: E402
 from ecomind.policy import Policy  # noqa: E402
-from ecomind.router import Cache, route_request  # noqa: E402
+from ecomind import router  # noqa: E402
+from ecomind.router import NO_ELIGIBLE, Cache, route_request  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -91,17 +92,69 @@ def test_unsafe_expression_is_not_evaluated(df):
     assert r.route != "LOCAL"
 
 
-def test_repeat_hits_cache(df):
+def test_simulation_is_never_cached(df):
     c, p = Cache(), Policy()
-    route_request("Explain why the sky is blue", p, df, c)
-    assert route_request("explain why  the sky is blue", p, df, c).route == "CACHE"
+    r1 = route_request("Explain why the sky is blue", p, df, c)
+    r2 = route_request("explain why  the sky is blue", p, df, c)
+    assert r1.execution == r2.execution == "SIMULATION" and r2.route == "LLM"
+
+
+def test_repeat_hits_cache(df, monkeypatch):
+    """Only a real LIVE answer is cached; the repeat costs 0 LLM calls (LIVE call stubbed, no network)."""
+    calls = []
+    monkeypatch.setattr(router, "live_available", lambda: True)
+    monkeypatch.setattr(router, "call_live", lambda ep, prompt, n: calls.append(ep) or
+                        {"text": "Rayleigh scattering.", "completion_tokens": 10, "reasoning_tokens": 0})
+    c, p = Cache(), Policy(live_mode=True)
+    r1 = route_request("Explain why the sky is blue", p, df, c)
+    r2 = route_request("explain why  the sky is blue", p, df, c)
+    assert r1.execution == "LIVE" and r1.llm_calls == 1
+    assert r2.route == "CACHE" and r2.llm_calls == 0 and r2.answer == "Rayleigh scattering." and len(calls) == 1
+
+
+def test_local_runs_before_cache(df):
+    c, p = Cache(), Policy()
+    c._d[Cache.key("125 x 8", p)] = {"t": 1e18, "answer": "stale", "config": "X", "execution": "LIVE"}
+    assert route_request("125 x 8", p, df, c).route == "LOCAL"
 
 
 def test_policy_change_changes_route(df):
     q = "Write a Python function that parses ISO dates and handles edge cases"
-    assert route_request(q, Policy(max_ttft_s=30), df, Cache()).route == "ESCALATE"
+    r0 = route_request(q, Policy(max_ttft_s=30), df, Cache())
+    assert r0.route == NO_ELIGIBLE and r0.config is None and r0.llm_calls == 0 and r0.estimate is None
     r = route_request(q, Policy(max_ttft_s=90), df, Cache())
     assert r.route == "LLM" and r.config == "GPT-5 mini (high)"
+
+
+def test_never_uses_unapproved_config(df):
+    q = "Write a Python function that parses ISO dates and handles edge cases"
+    p = Policy(max_ttft_s=1000, allowed_configs=["GPT-5 nano (minimal)"])  # far below the quality floor
+    r = route_request(q, p, df, Cache())
+    assert r.route == NO_ELIGIBLE and r.config is None
+    for cfg in ("GPT-5 mini (minimal)", "GPT-5 (low)"):
+        r = route_request("Draft a short email confirming Tuesday's meeting", Policy(allowed_configs=[cfg]), df, Cache())
+        assert r.config == cfg
+
+
+def test_baselines_a_b_aligned_and_split(df):
+    r = route_request("Draft a short email confirming Tuesday's meeting", Policy(), df, Cache())
+    al = r.alignment
+    assert al["aligned"] and al["date_A"] == al["date_B"] == al["date_estimate"] == r.date_used
+    assert al["length_A"] == "Long" and al["length_B"] == al["length_chosen"] == r.length == "Short"
+    assert al["baseline_config"] == "GPT-5 (high)" and al["chosen_config"] == r.config
+    for m, s in r.savings.items():
+        assert s["vs_A"] == pytest.approx(s["length_part"] + s["config_part"])
+        assert s["vs_B"] == pytest.approx(r.baseline_b[m]["mean"] - r.estimate[m]["mean"])
+
+
+def test_rebound_all_metrics(df):
+    gp = evaluate_switch(df, "GPT-5 (high)", "GPT-5 (low)", "agentic", "Long", Policy())
+    ra = rebound_all(gp["metrics"], 1000, 4.0).set_index("metric")
+    assert set(ra.index) == {"energy", "carbon", "water"}
+    for m in ra.index:
+        x = ra.loc[m]
+        assert x.break_even_factor == pytest.approx(x.per_request_now / x.per_request_after)
+        assert x.rebound == (4.0 > x.break_even_factor)
 
 
 # ---------- LIVE vs SIMULATION
@@ -109,9 +162,20 @@ def test_live_match_requires_api_id_and_effort(df):
     assert live_match(df, "GPT-5 (low)") == {"provider": "openai", "model": "gpt-5-2025-08-07",
                                              "reasoning_effort": "low"}
     assert live_match(df, "Kimi K2 Thinking") is None
+    assert live_match(df, "GPT-5.1 (high)") is None          # gpt-5.1-2025-11-13 is not whitelisted
 
 
 def test_no_key_means_simulation(df, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     r = route_request("Draft a short email confirming Tuesday's meeting", Policy(live_mode=True), df, Cache())
     assert r.execution == "SIMULATION" and r.llm_calls == 0
+
+
+def test_unknown_latency_is_not_eligible(df):
+    q = "Draft a short email confirming Tuesday's meeting"
+    chosen = route_request(q, Policy(), df, Cache()).config
+    toy = df.copy()
+    toy.loc[toy.config == chosen, "ttft_s"] = np.nan
+    r = route_request(q, Policy(), toy, Cache())
+    assert r.config != chosen
+    assert any(c["config"] == chosen and c["reason"] == "latency unknown" for c in r.candidates)

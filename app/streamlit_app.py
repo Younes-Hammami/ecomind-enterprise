@@ -10,7 +10,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ecomind.data import LENGTHS, configs, load_profiles  # noqa: E402
-from ecomind.greenproof import FAIL, PASS, evaluate_switch, rebound  # noqa: E402
+from ecomind.greenproof import FAIL, PASS, evaluate_switch, rebound, rebound_all  # noqa: E402
 from ecomind.llm import live_available  # noqa: E402
 from ecomind.policy import TASK_BENCHMARKS, Policy, load_policy, save_policy  # noqa: E402
 from ecomind.router import Cache, route_request  # noqa: E402
@@ -91,6 +91,14 @@ if role == "AI Manager":
         if g > rb["break_even_factor"]:
             st.error(f"Rebound: at {g:g}× usage the switch emits MORE {metric} in total than today.")
         st.dataframe(rb["table"].round(1), hide_index=True)
+        if r and r["metrics"] is not None:
+            st.markdown("**Break-even for energy, carbon and water** (N_max = N_current × E_current / E_candidate; "
+                        "per-request vs total impact at the chosen growth)")
+            ra = rebound_all(r["metrics"], n0, g)
+            st.dataframe(ra.round(3), hide_index=True, width="stretch")
+            for _, x in ra[ra.rebound].iterrows():
+                st.error(f"Rebound on {x.metric}: break-even {x.break_even_factor:.2f}× < {g:g}× growth "
+                         f"→ total {x.metric} {x['total_change_%']:+.1f}% vs today.")
 
     with t3:
         with st.form("policy"):
@@ -159,21 +167,36 @@ else:
         c = st.columns(4)
         c[0].metric("Route", rc.route)
         c[1].metric("Execution", rc.execution)
-        c[2].metric("Configuration", rc.config or "none (no LLM)")
+        c[2].metric("Configuration", rc.config or "none")
         c[3].metric("LLM calls", rc.llm_calls)
         st.write(f"**Classification** (local rules, 0 LLM calls): task `{rc.task}`, difficulty `{rc.difficulty}`, "
                  f"output bucket `{rc.length}` · confidence {rc.classifier['confidence']:.0%}")
         st.write(f"**Footprint basis:** {rc.footprint_basis}")
+        if rc.route in ("NO ELIGIBLE CONFIGURATION", "INSUFFICIENT DATA"):
+            st.error(f"**{rc.route}** — no LLM call made, no unapproved fallback.")
+        al = rc.alignment or {}
         if rc.baseline:
-            st.write(f"**Compared with baseline** {policy.baseline_config} ({policy.baseline_length}), "
-                     f"snapshot {rc.date_used}:")
+            st.write(f"**Baseline A** = {al.get('baseline_config')} at {al.get('length_A')} "
+                     f"(snapshot {al.get('date_A')})" +
+                     (f" · **Baseline B** = {al.get('baseline_config')} at {al.get('length_B')} "
+                      f"(snapshot {al.get('date_B')}) · chosen {al.get('chosen_config')} at "
+                      f"{al.get('length_chosen')} (snapshot {al.get('date_estimate')})" if rc.baseline_b else "") +
+                     (" · ✅ aligned (same date)" if al.get("aligned") else " · ⚠️ dates not aligned"))
             cols = st.columns(3)
             for i, m in enumerate(["energy", "carbon", "water"]):
                 used = rc.estimate[m] if rc.estimate else None
+                pct = rc.avoided[m]["pct"] if rc.avoided else None
                 cols[i].metric(m.capitalize(), fmt_fp(used) if used else "0 LLM inference",
-                               delta=f"-{rc.avoided[m]['pct']:.0f}% vs baseline" if rc.avoided else None,
+                               delta=f"{-pct:+.0f}% vs Baseline A" if pct is not None else None,
                                delta_color="inverse")
-                cols[i].caption(f"baseline {fmt_fp(rc.baseline[m])}")
+                cols[i].caption(f"Baseline A {fmt_fp(rc.baseline[m])}")
+                if rc.baseline_b:
+                    cols[i].caption(f"Baseline B {fmt_fp(rc.baseline_b[m])}")
+            if rc.savings:
+                sv = pd.DataFrame(rc.savings).T[["unit", "vs_A", "vs_A_pct", "length_part", "config_part",
+                                                 "vs_B", "vs_B_pct"]]
+                st.caption("Savings split: vs_A = length_part (A − B) + config_part (B − EcoMind).")
+                st.dataframe(sv.round(3), width="stretch")
         for n in rc.notes:
             st.info(n)
         if rc.tip:
