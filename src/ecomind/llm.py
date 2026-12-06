@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import os
 import re
+from pathlib import Path
 
 import pandas as pd
+
+from .data import ROOT
 
 EFFORT = re.compile(r"\((minimal|low|medium|high)\)\s*$")
 # Only these exact dated IDs may carry a dataset footprint onto a LIVE call
@@ -26,7 +29,18 @@ def live_match(df: pd.DataFrame, config: str) -> dict | None:
     return {"provider": "openai", "model": str(ids[0]), "reasoning_effort": m.group(1)}
 
 
+def load_dotenv(path: Path = ROOT / ".env") -> None:
+    """Read KEY=VALUE lines from .env into the environment (never overrides, never prints)."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        k, sep, v = line.strip().partition("=")
+        if sep and k and not k.startswith("#"):
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
 def live_available() -> bool:
+    load_dotenv()
     if not os.getenv("OPENAI_API_KEY"):
         return False
     try:

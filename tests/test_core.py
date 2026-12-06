@@ -8,6 +8,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ecomind.data import _to_num, common_date, load_profiles  # noqa: E402
 from ecomind.greenproof import FAIL, INSUFFICIENT, PASS, evaluate_switch, rebound, rebound_all  # noqa: E402
+from ecomind import llm  # noqa: E402
 from ecomind.llm import live_match  # noqa: E402
 from ecomind.policy import Policy  # noqa: E402
 from ecomind import router  # noqa: E402
@@ -167,6 +168,7 @@ def test_live_match_requires_api_id_and_effort(df):
 
 def test_no_key_means_simulation(df, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(llm, "load_dotenv", lambda *a, **k: None)   # ignore a local .env
     r = route_request("Draft a short email confirming Tuesday's meeting", Policy(live_mode=True), df, Cache())
     assert r.execution == "SIMULATION" and r.llm_calls == 0
 
@@ -179,3 +181,14 @@ def test_unknown_latency_is_not_eligible(df):
     r = route_request(q, Policy(), toy, Cache())
     assert r.config != chosen
     assert any(c["config"] == chosen and c["reason"] == "latency unknown" for c in r.candidates)
+
+
+def test_dotenv_loader_never_overrides(tmp_path, monkeypatch):
+    f = tmp_path / ".env"
+    f.write_text("# comment\nECOMIND_TEST_A=from_file\nECOMIND_TEST_B='quoted'\n")
+    monkeypatch.setenv("ECOMIND_TEST_A", "already_set")
+    monkeypatch.delenv("ECOMIND_TEST_B", raising=False)
+    llm.load_dotenv(f)
+    import os
+    assert os.environ["ECOMIND_TEST_A"] == "already_set" and os.environ["ECOMIND_TEST_B"] == "quoted"
+    monkeypatch.delenv("ECOMIND_TEST_B")
