@@ -19,4 +19,4 @@
 10. Manager raises the latency limit to 90 s → Save (v2) → Employee re-sends step 9 → **GPT-5 mini (high)**, Medium: 10.60 Wh vs Baseline A 21.31 Wh (−50.3%) and Baseline B 21.72 Wh (−51.2%). Length part −0.41 Wh (on this date GPT-5 (high) Medium uses slightly *more* than Long), config part 11.13 Wh.
 11. Manager → Usage tab: requests, LLM calls avoided, Wh / g avoided.
 
-Close with `eval/results.md`: 22 LLM calls instead of 30, −86% estimated energy vs baseline, quality proxy −14 pts on average (within the policy gaps).
+Close with `eval/results.md` (**SIMULATION**, dataset estimates, 30 dev prompts): EcoMind would make 22 LLM calls instead of 30 (6 LOCAL, 2 NO ELIGIBLE CONFIGURATION, 0 actually made); on the 28 served prompts −92.1% estimated energy vs Baseline A; on the 22 LLM-routed prompts −89.9% vs both A and B (almost all from the config lever); benchmark-quality proxy −15.9 pts on average, worst −27.0 (within the policy gaps).
