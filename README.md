@@ -115,7 +115,7 @@ Full reports: [eval/results.md](eval/results.md) (30 team-written dev prompts) a
 
 | | Dev set (30) | Independent set (3) |
 |---|---|---|
-| Route accuracy vs labels | 87% (26/30) | 100% (3/3) |
+| Route accuracy vs labels | 100% (30/30)* | 100% (3/3) |
 | Task accuracy vs labels | 100% (30/30) | 67% (2/3) |
 | Task success LOCAL | 6/6 exact | not measured (no reference answers) |
 | Task success LLM | not measured (no LIVE answers) | not measured (no LIVE answers) |
@@ -130,9 +130,7 @@ Full reports: [eval/results.md](eval/results.md) (30 team-written dev prompts) a
 Carbon and water follow in the reports.
 
 What the dev-set results mean:
-- The 4 dev-set route mismatches are labels written before changes A and C:
-  - #15 and #30 were labelled ESCALATE and are now NO ELIGIBLE CONFIGURATION.
-  - #27 and #29 were labelled CACHE, but SIMULATION placeholders are no longer cached.
+- \* Dev route accuracy is 30/30 after we updated 4 dev labels to the new behaviour (#15 and #30: ESCALATE → NO ELIGIBLE CONFIGURATION; #27 and #29: CACHE → LLM, because SIMULATION placeholders are no longer cached). Before that update it was 26/30. This figure checks consistency with our own rules, not generalisation.
 - The dev labels were written by the team that wrote the rules, so dev accuracy is optimistic.
 - The independent set is only 3 prompts. Its one task miss ("Reply politely to a customer…" classified `general`, expected `writing`) is reported, not tuned away.
 - Savings exclude prompts that were not served.
