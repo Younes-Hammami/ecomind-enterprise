@@ -9,7 +9,7 @@ Remove-Item data\policy.json -ErrorAction SilentlyContinue   # start from the de
 streamlit run app/streamlit_app.py
 ```
 - Browser at 100% zoom, window about 1600×900, wide layout.
-- With `GEMINI_API_KEY` in `.env` the sidebar shows **Mode: LIVE (real Gemini answers)**; without it, **Mode: SIMULATION**. The figures below are the same in both modes. Sign in as `manager` / `manager-demo` (sidebar: **Policy v1 · objective: energy · baseline: GPT-5 (high) (Long)**).
+- With `GEMINI_API_KEY` in `.env` the sidebar shows **Mode: LIVE (real Gemini answers)**; without it, **Mode: SIMULATION**. The figures below are the same in both modes. Set both passwords in `.env`, then sign in as `manager` (sidebar: **Policy v1 · objective: energy · baseline: GPT-5 (high) (Long)**).
 
 ## Screen 1: Title (0:00–0:15)
 Show the slide deck title (`slides/EcoMind_Enterprise_MindShift3.pptx`, slide 1), or the app's sidebar.
@@ -40,7 +40,7 @@ Run step 1 again (GPT-5 (high) → GPT-5 (low), agentic, Long). Then open tab **
 > "A 70% cheaper request is not a 70% saving if usage more than triples."
 
 ## Screen 4: Employee → LOCAL and LLM (2:00–2:50)
-**Sign out**, then sign in as `employee` / `employee-demo`. The screen is just a request box: point out that the employee sees no numbers unless they open *Details*.
+**Sign out**, then sign in as `employee`. The screen is just a request box: point out that the employee sees no numbers unless they open *Details*.
 1. Type `125 x 8` → **Send** → answer **1000**, "⚡ Answered instantly on our side, without any AI." (LOCAL, 0 LLM calls).
 2. Type `Draft a short email confirming Tuesday's meeting` → **Send**.
    - LIVE: a real email, then "🌱 Answered by gemini-3.5-flash-lite · routed as Gemini 2.5 Flash (Vertex): about 92% less energy than the company default (proxy estimate)". Without a key: a **SIMULATION** notice.

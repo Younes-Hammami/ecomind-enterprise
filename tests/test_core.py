@@ -227,12 +227,11 @@ def test_accounts(monkeypatch):
     from ecomind import auth
     monkeypatch.setattr(auth, "load_dotenv", lambda *a, **k: None)
     monkeypatch.delenv("ECOMIND_MANAGER_PASSWORD", raising=False)
-    monkeypatch.setenv("ECOMIND_EMPLOYEE_PASSWORD", "s3cret")
-    assert auth.login("manager", "manager-demo") == "AI Manager"        # demo fallback
-    assert auth.login("Employee ", "s3cret") == "Employee"
-    assert auth.login("employee", "employee-demo") is None              # demo disabled once set
-    assert auth.login("manager", "wrong") is None and auth.login("admin", "x") is None
-    assert auth.demo_accounts() == ["manager"]
+    monkeypatch.setenv("ECOMIND_EMPLOYEE_PASSWORD", "test-only-value")
+    assert auth.login("manager", "") is None and auth.login("manager", "anything") is None  # unset = no login
+    assert auth.login("Employee ", "test-only-value") == "Employee"
+    assert auth.login("employee", "wrong") is None and auth.login("admin", "x") is None
+    assert auth.accounts_without_password() == ["manager"]
 
 
 def test_no_key_means_simulation(df, monkeypatch):

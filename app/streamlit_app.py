@@ -10,7 +10,7 @@ import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from ecomind.auth import demo_accounts, login  # noqa: E402
+from ecomind.auth import accounts_without_password, login  # noqa: E402
 from ecomind.data import LENGTHS, ROOT, configs, load_profiles  # noqa: E402
 from ecomind.greenproof import FAIL, PASS, evaluate_switch, rebound, rebound_all  # noqa: E402
 from ecomind.llm import live_available  # noqa: E402
@@ -38,10 +38,10 @@ if "role" not in st.session_state:
                 st.session_state.role, st.session_state.user = role, user.strip().lower()
                 st.rerun()
             st.error("Wrong username or password.")
-    demo = demo_accounts()
-    if demo:
-        st.info("Prototype demo accounts (set ECOMIND_MANAGER_PASSWORD / ECOMIND_EMPLOYEE_PASSWORD in .env "
-                "to replace them): " + " · ".join(f"`{u}` / `{u}-demo`" for u in demo))
+    missing = accounts_without_password()
+    if missing:
+        st.warning("No password set for: " + ", ".join(f"`{u}`" for u in missing) + ". Set "
+                   "ECOMIND_MANAGER_PASSWORD / ECOMIND_EMPLOYEE_PASSWORD in .env (see .env.example).")
     st.stop()
 
 role = st.session_state.role

@@ -2,7 +2,7 @@
 
 Default policy: approved = Gemini 2.5 Flash (Vertex) + Gemini 2.5 Pro (AI Studio), baseline GPT-5 (high) at Long, SLA 30 s. Numbers below are the same with or without a key; with `GEMINI_API_KEY` the Employee also gets a real answer (proxy footprint, see README), without it a SIMULATION notice.
 
-**Login**: `manager` / `manager-demo` for steps 1–6, `employee` / `employee-demo` for steps 7–10 (or the passwords set in `.env`). *Sign out* in the sidebar to switch.
+**Login**: `manager` for steps 1–6, `employee` for steps 7–10, with the passwords you set in `.env` (`ECOMIND_MANAGER_PASSWORD`, `ECOMIND_EMPLOYEE_PASSWORD`). *Sign out* in the sidebar to switch.
 
 **Manager → GreenProof**
 1. GPT-5 (high) → GPT-5 (low), task *agentic* → **PASS**: energy 21.31 → 6.38 Wh (−70.1%), agentic score 59.0 → 55.5.

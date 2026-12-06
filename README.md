@@ -97,7 +97,7 @@ python eval/run_eval.py eval/independent_prompts.csv   # -> eval/results_indepen
 | `manager` | AI Manager (GreenProof, ReboundGuard, Company policy, Usage) | `ECOMIND_MANAGER_PASSWORD` in `.env` |
 | `employee` | Employee (AI Assistant) | `ECOMIND_EMPLOYEE_PASSWORD` in `.env` |
 
-If a password is not set, the prototype demo password applies (`manager-demo` / `employee-demo`) and the login page says so. Set both in `.env` before showing the app to anyone else. This is a prototype login (two fixed accounts, no user database).
+No password is stored in the code or the repository: copy `.env.example` to `.env` and set both passwords. An account without a password cannot sign in, and the login page says which one is missing. This is a prototype login (two fixed accounts, no user database).
 
 ## LIVE vs SIMULATION
 - **Models: Google Gemini.** The default policy approves the dataset's two Gemini configs on the latest snapshot: **Gemini 2.5 Flash (Vertex)** and **Gemini 2.5 Pro (AI Studio)**. The router picks between them on their dataset rows (quality floor, latency SLA, lowest energy). The baseline stays GPT-5 (high) at Long, i.e. "what the company does today".
