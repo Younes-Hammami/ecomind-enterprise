@@ -2,3 +2,20 @@ id,prompt,expected_route,expected_task
 1,"How much is 45 * 12?",LOCAL,arithmetic
 2,"Reply politely to a customer asking for a refund",LLM,writing
 3,"Why is our website slow on mobile?",LLM,reasoning
+4,"We ordered 36 headsets at 85 DT each and got a 10% discount. How much are we paying in total?",LOCAL,arithmetic
+5,"Can you make this sound less aggressive? I've already sent you the file twice. Please check your inbox.",LLM,writing
+6,"My Python function uses def add_item(item, cart=[]) and somehow the next customer gets the previous customer's items. Can you fix it?",LLM,coding
+7,"We closed more tickets this week but our backlog still grew. How is that possible?",LLM,reasoning
+8,"The time tracker says 9450 seconds. How many hours and minutes is that?",LOCAL,conversion
+9,"Translate this into professional English please, it's for a supplier. On attend toujours le bon de commande pour lancer la production.",LLM,writing
+10,"I need an SQL query to find customers who haven't placed an order in the last 90 days, including those who never ordered anything.",LLM,coding
+11,"I missed yesterday's planning meeting. Can you summarize the attached transcript and tell me what I'm supposed to work on?",LLM,long_context
+12,"We've got 4800 DT left in our team building budget and we're 32 people. How much is that per person?",LOCAL,arithmetic
+13,"Write me a quick Teams message telling everyone to stop pushing changes to staging for now, we have a client demo in 15 minutes.",LLM,writing
+14,"Our ads are getting twice as many clicks as last month but we're selling almost the same number of subscriptions. What could be going wrong?",LLM,reasoning
+15,"Go through all 180 attached supplier contracts, compare every clause against our new purchasing policy and generate a detailed report with page references for every inconsistency.",NO ELIGIBLE CONFIGURATION,reasoning
+16,"Can you write a JS function that removes duplicate email addresses from an array? Ignore capitalization and extra spaces.",LLM,coding
+17,"The US warehouse listed the package weight as 42 lbs but our shipping system uses kg. What should I enter?",LOCAL,conversion
+18,"The client keeps asking for a delivery date but we won't know until Friday. Help me reply without sounding like I'm avoiding the question.",LLM,writing
+19,"Can you summarize the last month's customer support conversations and give me the three most common complaints? I need this for tomorrow's meeting.",LLM,long_context
+20,"Sales wants us to develop a custom feature for one big client but it'll delay our main release by two weeks. How should we decide if it's worth it?",LLM,reasoning
