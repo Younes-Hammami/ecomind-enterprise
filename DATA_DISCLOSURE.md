@@ -21,7 +21,7 @@ This lists only the sources actually used by EcoMind Enterprise.
 - No personal or customer data is used. The cache stores a hash of the prompt, not the prompt text.
 
 ## 3. External APIs
-- **Google Gemini API** (default; via its OpenAI-compatible endpoint), and **xAI** / **OpenAI** only if the Manager approves those configs: used only in LIVE mode with the team's own key. Prompts typed in LIVE mode are sent to Google. **No evaluation result in this repository uses a LIVE call**; all reported results are SIMULATION. One LIVE functional check was run (2 Gemini calls, 2026-12-06).
+- **Google Gemini API** (default; via its OpenAI-compatible endpoint), and **xAI** / **OpenAI** only if the Manager approves those configs: used only in LIVE mode with the team's own key. Prompts typed in LIVE mode are sent to Google. **No evaluation result in this repository uses a LIVE call**; all reported results are SIMULATION. About 20 real Gemini calls were made on 2026-12-06 (exact count not logged), only for functional checks and for recording the demo video; none is used in an evaluation figure.
 - **Gemini proxy**: the dataset's Gemini 2.5 models are no longer served to new API keys, so current Gemini models answer. Their footprint is shown as the Gemini 2.5 dataset estimate, labelled PROXY and not attributable to the model that answered.
 
 ## 4. Software and tools

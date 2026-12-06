@@ -85,7 +85,9 @@ python -m venv .venv
 pip install -r requirements.txt
 # optional: rebuild the parquet from the organisers' CSV placed in data\raw\
 python -m src.ecomind.data
-streamlit run app/streamlit_app.py
+copy .env.example .env               # then open .env and set ECOMIND_MANAGER_PASSWORD and ECOMIND_EMPLOYEE_PASSWORD
+                                     # (required to sign in; GEMINI_API_KEY optional: without it the app runs in SIMULATION)
+streamlit run app/streamlit_app.py   # restart it after any change to .env
 pytest -q
 python eval/run_eval.py eval/prompts.csv               # -> eval/results.md
 python eval/run_eval.py eval/independent_prompts.csv   # -> eval/results_independent_prompts.md
@@ -111,7 +113,7 @@ No password is stored in the code or the repository: copy `.env.example` to `.en
 
   The receipt marks this as a **PROXY estimate**: the energy, carbon and water shown are the dataset's figures for the Gemini 2.5 config, **not attributable to the model that answered**, which is not in the dataset. Each live call counts as 1 LLM call, and only LIVE answers can be served from CACHE.
 - **Exact matches** (footprint attributable, no proxy) remain for the Grok and GPT-5 API IDs in the dataset (`grok-3-mini-beta`, `grok-3-mini-fast-beta`, `grok-3-fast-beta`, `grok-4-0709`; `gpt-5-2025-08-07`, `-mini-`, `-nano-`, same reasoning effort) if the Manager approves those configs and the matching key (`XAI_API_KEY`, `OPENAI_API_KEY`) is set. These were not tested against the real APIs.
-- **Checked LIVE on 2026-12-06** with the team's Gemini key: through the app, the Employee got real answers from `gemini-3.5-flash-lite` (2 API calls), and the repeated request was served from CACHE with 0 calls. No evaluation figure below uses LIVE answers.
+- **Checked LIVE on 2026-12-06** with the team's Gemini key: through the app, the Employee got real answers from `gemini-3.5-flash-lite` and `gemini-3.8-flash`, and a repeated request was served from CACHE with 0 calls. In total about 20 real Gemini calls were made (exact count not logged), only for functional checks and for recording the demo video. No evaluation figure below uses LIVE answers.
 - All footprints are dataset estimates: **inferred, not measured**.
 
 ## Decision rules and calculations
