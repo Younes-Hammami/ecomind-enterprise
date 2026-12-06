@@ -1,6 +1,6 @@
 # Demo recording script (about 4 minutes)
 
-> **No video exists yet.** You have to record it by hand (e.g. OBS, or Windows + Alt + R with Xbox Game Bar). This file is the screen-by-screen script. Every number below is verified in [DEMO.md](DEMO.md) and was re-run after the latest changes. All Employee answers are **SIMULATION** (no API call).
+> **The demo video exists:** [demo/EcoMind_demo_FR.mp4](demo/EcoMind_demo_FR.mp4). It is about 1 minute, in French, with narration in a synthetic Windows French voice (Microsoft Hortense), recorded from the running app in SIMULATION mode. This file is the longer screen-by-screen script (about 4 minutes), for a manual recording with your own voice if you want one. Every number below is verified in [DEMO.md](DEMO.md). All Employee answers are **SIMULATION** (no API call).
 
 ## Before recording
 ```powershell
