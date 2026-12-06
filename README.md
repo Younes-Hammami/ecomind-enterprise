@@ -111,37 +111,41 @@ python eval/run_eval.py eval/independent_prompts.csv   # -> eval/results_indepen
 - **Counting.** Every LLM call is counted. LOCAL / CACHE avoid an LLM call, but their own energy is **not covered by the dataset (small, not zero)**.
 
 ## Evaluation (SIMULATION — dataset estimates, no API call made)
-Full reports: [eval/results.md](eval/results.md) (30 team-written dev prompts) and [eval/results_independent_prompts.md](eval/results_independent_prompts.md) (3 independent prompts). Policy v1: baseline GPT-5 (high), Long, priority energy, SLA 30 s.
+Full reports: [eval/results.md](eval/results.md) (30 team-written dev prompts) and [eval/results_independent_prompts.md](eval/results_independent_prompts.md) (20 held-out prompts, labelled by the team). Policy v1: baseline GPT-5 (high), Long, priority energy, SLA 30 s.
 
-| | Dev set (30) | Independent set (3) |
+| | Dev set (30) | Independent set (20) |
 |---|---|---|
-| Route accuracy vs labels | 100% (30/30)* | 100% (3/3) |
-| Task accuracy vs labels | 100% (30/30) | 67% (2/3) |
+| Route accuracy vs labels | 100% (30/30)* | 75% (15/20) |
+| Task accuracy vs labels | 100% (30/30) | 45% (9/20) |
 | Task success LOCAL | 6/6 exact | not measured (no reference answers) |
 | Task success LLM | not measured (no LIVE answers) | not measured (no LIVE answers) |
 | LLM calls actually made | 0 | 0 |
-| LLM calls EcoMind would make vs baselines | 22 vs 30 | 2 vs 3 |
+| LLM calls EcoMind would make vs baselines | 22 vs 30 | 19 vs 20 |
 | Local executions / cache hits | 6 / 0 | 1 / 0 |
 | Not executed (NO ELIGIBLE CONFIGURATION) | 2 | 0 |
-| Energy, served prompts, vs Baseline A | 47.41 vs 596.72 Wh (−92.1%) | 4.09 vs 63.93 Wh (−93.6%) |
-| Energy, LLM-routed, vs A / vs B | −89.9% / −89.9% | −90.4% / −90.6% |
-| Benchmark-quality gap (mean / worst) | −15.9 / −27.0 pts | −16.2 / −24.0 pts |
+| Energy, served prompts, vs Baseline A | 47.41 vs 596.72 Wh (−92.1%) | 43.97 vs 426.23 Wh (−89.7%) |
+| Energy, LLM-routed, vs A / vs B | −89.9% / −89.9% | −89.1% / −89.3% |
+| Benchmark-quality gap (mean / worst) | −15.9 / −27.0 pts | −13.6 / −24.0 pts |
 
 Carbon and water follow in the reports.
 
-What the dev-set results mean:
+What the results mean:
 - \* Dev route accuracy is 30/30 after we updated 4 dev labels to the new behaviour (#15 and #30: ESCALATE → NO ELIGIBLE CONFIGURATION; #27 and #29: CACHE → LLM, because SIMULATION placeholders are no longer cached). Before that update it was 26/30. This figure checks consistency with our own rules, not generalisation.
 - The dev labels were written by the team that wrote the rules, so dev accuracy is optimistic.
-- The independent set is only 3 prompts. Its one task miss ("Reply politely to a customer…" classified `general`, expected `writing`) is reported, not tuned away.
+- The independent set (20 prompts) is much harder for the rule-based classifier, and its labels were not changed:
+  - Route 15/20: 4 of the 5 LOCAL-labelled prompts are arithmetic or conversions written in natural language (#4, #8, #12, #17) and went to the LLM. The local rules only catch bare expressions and `convert X to Y`.
+  - #15 (review 180 contracts) was labelled NO ELIGIBLE CONFIGURATION but was served by GPT-5 mini (medium) at Long.
+  - Task 9/20: most misses fall back to `general`.
+  - These misses are reported, not tuned away.
 - Savings exclude prompts that were not served.
 
 ## Limitations
 - Benchmark scores are a proxy. They do not guarantee quality on an individual prompt, and per-prompt LLM task success was not measured (no LIVE run).
 - Footprints are modelled by the dataset, not measured. Mean ± std is modelled dispersion, not a confidence interval.
-- The rule-based classifier is simple by design (0 LLM calls) and misses phrasings (see the independent set).
+- The rule-based classifier is simple by design (0 LLM calls) and misses phrasings: on the independent set it gets 15/20 routes and 9/20 tasks, and misses natural-language arithmetic and conversions.
 - The cache uses exact matches after normalisation (no semantic matching), is in-memory per session, and only stores LIVE answers.
 - The dataset only covers configs it lists. Local and cache energy is not covered.
-- The independent evaluation set is very small (3 prompts).
+- The independent evaluation set is small (20 prompts) and was labelled by the same team, not externally.
 
 ## Team and contributions
 - **Younes Hammami — Developer A**: data pipeline (`data.py`), GreenProof / WaterTrap / ReboundGuard (`greenproof.py`), evaluation (`eval/`).

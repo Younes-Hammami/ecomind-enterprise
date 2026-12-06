@@ -17,5 +17,5 @@ Checked against the 8 official pre-selection criteria. "Done" means it was run a
 
 Open points that don't block any criterion:
 - Publishing `data/processed/profiles.parquet` (derived from the organisers' CSV) in a public repo: confirm this is allowed.
-- `eval/independent_prompts.csv` still has 3 prompts. The new prompts mentioned for this revision were not found in the file.
+- Independent evaluation (20 held-out prompts, labels unchanged, SIMULATION): route 15/20, task 9/20, energy −89.7% vs Baseline A on served prompts, benchmark-quality gap −13.6 pts mean (worst −24.0). The classifier misses natural-language arithmetic and conversions (4 of 5 LOCAL-labelled prompts went to the LLM). See [eval/results_independent_prompts.md](eval/results_independent_prompts.md).
 - All results are SIMULATION (no API key). LLM answer quality was not measured.
