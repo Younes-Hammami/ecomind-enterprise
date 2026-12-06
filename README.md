@@ -139,6 +139,10 @@ What the results mean:
   - These misses are reported, not tuned away.
 - Savings exclude prompts that were not served.
 
+## Demo video
+[demo/EcoMind_demo_FR.mp4](demo/EcoMind_demo_FR.mp4): a 1-minute screen recording, in French, of the app running (Manager → policy change → Employee → EcoReceipt, SIMULATION mode).
+The narration uses a synthetic Windows French voice (Microsoft Hortense).
+
 ## Limitations
 - Benchmark scores are a proxy. They do not guarantee quality on an individual prompt, and per-prompt LLM task success was not measured (no LIVE run).
 - Footprints are modelled by the dataset, not measured. Mean ± std is modelled dispersion, not a confidence interval.
