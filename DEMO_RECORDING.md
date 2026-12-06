@@ -1,6 +1,6 @@
 # Demo recording script (about 4 minutes)
 
-> **The demo video exists:** [demo/EcoMind_demo_FR.mp4](demo/EcoMind_demo_FR.mp4). It is about 1 minute, in French, with narration in a synthetic Windows French voice (Microsoft Hortense), recorded from the running app in SIMULATION mode. That video shows the earlier version (GPT-5 policy, role selector); this script matches the current app (Gemini policy, two accounts, simple Employee view). This file is the longer screen-by-screen script (about 4 minutes), for a manual recording with your own voice if you want one. Every number below is verified in [DEMO.md](DEMO.md). All Employee answers are **SIMULATION** (no API call).
+> **The demo video exists:** [demo/EcoMind_demo_FR.mp4](demo/EcoMind_demo_FR.mp4). It is 64 seconds, in French, with narration in a synthetic Windows French voice (Microsoft Hortense), recorded LIVE from the current app (Gemini policy, two accounts, simple Employee view); API waiting time was cut in editing. This file is the longer screen-by-screen script (about 4 minutes), for a manual recording with your own voice if you want one. Every number below is verified in [DEMO.md](DEMO.md). With a key the Employee gets real Gemini answers (proxy footprints); without one, the answers are **SIMULATION** (no API call). The figures are the same in both modes.
 
 ## Before recording
 ```powershell

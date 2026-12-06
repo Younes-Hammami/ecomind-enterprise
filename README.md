@@ -163,9 +163,10 @@ What the results mean:
 - Savings exclude prompts that were not served.
 
 ## Demo video
-[demo/EcoMind_demo_FR.mp4](demo/EcoMind_demo_FR.mp4): a 1-minute screen recording, in French, of the app running (Manager → policy change → Employee → EcoReceipt, SIMULATION mode).
-The narration uses a synthetic Windows French voice (Microsoft Hortense).
-**It shows the earlier version** (GPT-5 policy, role selector, full receipt on screen), before the switch to Gemini, the accounts and the simplified Employee view.
+[demo/EcoMind_demo_FR.mp4](demo/EcoMind_demo_FR.mp4): a 64-second screen recording, in French, of the current app: Manager login → GreenProof (GPT-5 high → low: PASS for agentic, FAIL for coding) → Employee login → LOCAL calculation → email answered by Gemini (Flash route) → hard coding task (Pro route) → NO ELIGIBLE CONFIGURATION → Manager widens the hard-task quality gap → the coding task moves to Flash → EcoReceipt details.
+- The narration uses a synthetic Windows French voice (Microsoft Hortense).
+- Recorded LIVE with the team's Gemini key: the answers are real, and the footprints are the labelled **proxy** estimates (see *LIVE vs SIMULATION*).
+- Waiting time for the Gemini answers was cut in editing (about 2 s per answer, and about 30 s for the Pro-routed coding answer, which took that long live). Nothing else was edited.
 
 ## Limitations
 - Benchmark scores are a proxy. They do not guarantee quality on an individual prompt, and per-prompt LLM task success was not measured (no LIVE run).
