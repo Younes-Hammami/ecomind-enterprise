@@ -1,0 +1,184 @@
+"""EcoMind Enterprise - two roles, one policy, one decision engine.
+Run from the repo root:  streamlit run app/streamlit_app.py
+"""
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from ecomind.data import LENGTHS, configs, load_profiles  # noqa: E402
+from ecomind.greenproof import FAIL, PASS, evaluate_switch, rebound  # noqa: E402
+from ecomind.llm import live_available  # noqa: E402
+from ecomind.policy import TASK_BENCHMARKS, Policy, load_policy, save_policy  # noqa: E402
+from ecomind.router import Cache, route_request  # noqa: E402
+
+st.set_page_config(page_title="EcoMind Enterprise", layout="wide")
+df = load_profiles()
+ALL = configs(df)
+policy = load_policy()
+st.session_state.setdefault("cache", Cache())
+st.session_state.setdefault("log", [])
+
+role = st.sidebar.radio("Role", ["AI Manager", "Employee"])
+st.sidebar.caption(f"Policy v{policy.version} · objective: {policy.objective} · "
+                   f"baseline: {policy.baseline_config} ({policy.baseline_length})")
+st.sidebar.caption(f"Execution: {'LIVE when matched' if policy.live_mode and live_available() else 'SIMULATION'}")
+st.sidebar.caption(f"Dataset: {df.date.min().date()} → {df.date.max().date()}, {df.config.nunique()} configs")
+
+FOOT = ("Footprints are dataset estimates (inferred, not measured). Mean ± Std is modelled dispersion, "
+        "not a confidence interval. Local processing and cache energy are not covered by the dataset.")
+
+
+def fmt_fp(fp):
+    return f"{fp['mean']:.2f} ± {fp['std']:.2f} {fp['unit']}"
+
+
+# ----------------------------------------------------------------------------- MANAGER
+if role == "AI Manager":
+    st.title("AI Manager")
+    t1, t2, t3, t4 = st.tabs(["GreenProof", "ReboundGuard", "Company policy", "Usage"])
+
+    with t1:
+        c1, c2, c3, c4 = st.columns(4)
+        cur = c1.selectbox("Current configuration", ALL, index=ALL.index("GPT-5 (high)"))
+        cand = c2.selectbox("Candidate configuration", ALL, index=ALL.index("GPT-5 (low)"))
+        task = c3.selectbox("Task category", list(TASK_BENCHMARKS), index=list(TASK_BENCHMARKS).index("agentic"))
+        length = c4.selectbox("Output length", LENGTHS, index=2)
+        target = st.date_input("Reference date", value=df.date.max().date(),
+                               min_value=df.date.min().date(), max_value=df.date.max().date())
+        if st.button("Run GreenProof", type="primary"):
+            st.session_state.gp = evaluate_switch(df, cur, cand, task, length, policy, target)
+        r = st.session_state.get("gp")
+        if r:
+            box = st.success if r["status"] == PASS else st.error if r["status"] == FAIL else st.warning
+            box(f"**{r['status']}** — {r['current']} → {r['candidate']} · {r['task']} · {r['length']}")
+            st.write(r["explanation"])
+            for name, ok, txt in r["checks"]:
+                st.write(("✅ " if ok else "❌ ") + f"**{name}**: {txt}")
+            for m in r.get("missing", []):
+                st.write(f"❔ missing evidence — {m}")
+            for a in r["tradeoffs"]:
+                st.warning(f"WaterTrap: {a}")
+            if r["metrics"] is not None:
+                st.dataframe(r["metrics"].round(3), hide_index=True, width="stretch")
+                q = pd.DataFrame(r["quality_detail"]).T
+                st.caption("Task benchmarks used (same date):")
+                st.dataframe(q, width="stretch")
+            st.caption(FOOT)
+
+    with t2:
+        r = st.session_state.get("gp")
+        col = {"energy": "energy_wh", "carbon": "carbon_g", "water": "water_ml"}
+        c1, c2, c3 = st.columns(3)
+        metric = c1.selectbox("Metric", list(col), index=list(col).index(policy.objective))
+        n0 = c2.number_input("Current requests / month", value=1_000_000, step=100_000)
+        g = c3.slider("Expected usage growth after the switch (×)", 1.0, 6.0, 1.5, 0.25)
+        if r and r["metrics"] is not None:
+            m = r["metrics"].set_index("metric").loc[metric]
+            e0, e1 = float(m.current), float(m.candidate)
+            st.caption(f"From GreenProof: {r['current']} → {r['candidate']} ({r['date_used']}, {r['length']})")
+        else:
+            e0 = st.number_input("Per-request impact before", value=21.31)
+            e1 = st.number_input("Per-request impact after", value=6.38)
+        rb = rebound(e0, e1, n0, sorted({1, 1.5, 2, 3, 4, 5, g}))
+        k1, k2 = st.columns(2)
+        k1.metric("Break-even growth factor", f"{rb['break_even_factor']:.2f}×")
+        new = n0 * g * e1
+        k2.metric(f"Total {metric} at {g:g}× usage vs today", f"{100 * (new / (n0 * e0) - 1):+.1f}%")
+        if g > rb["break_even_factor"]:
+            st.error(f"Rebound: at {g:g}× usage the switch emits MORE {metric} in total than today.")
+        st.dataframe(rb["table"].round(1), hide_index=True)
+
+    with t3:
+        with st.form("policy"):
+            p = asdict(policy)
+            base = st.selectbox("Baseline (current company default)", ALL, index=ALL.index(p["baseline_config"]))
+            allowed = st.multiselect("Allowed configurations", ALL, default=p["allowed_configs"])
+            objective = st.selectbox("Objective to minimise", ["energy", "carbon", "water"],
+                                     index=["energy", "carbon", "water"].index(p["objective"]))
+            c1, c2 = st.columns(2)
+            drop = c1.number_input("GreenProof max quality drop (pts)", value=float(p["max_quality_drop"]))
+            sla = c2.number_input("Latency SLA: max time to first token (s)", value=float(p["max_ttft_s"]))
+            gaps = p["quality_gap_by_difficulty"]
+            g1, g2, g3 = st.columns(3)
+            gl = g1.number_input("Allowed gap — low difficulty", value=float(gaps["low"]))
+            gm = g2.number_input("Allowed gap — medium", value=float(gaps["medium"]))
+            gh = g3.number_input("Allowed gap — high", value=float(gaps["high"]))
+            block = st.checkbox("WaterTrap blocks switches (FAIL instead of warning)", value=p["block_on_tradeoff"])
+            live = st.checkbox("Live mode (real API calls when a defensible match exists)", value=p["live_mode"],
+                               help=f"OPENAI_API_KEY detected: {live_available()}")
+            if st.form_submit_button("Save policy", type="primary"):
+                save_policy(Policy(**{**p, "version": p["version"] + 1, "baseline_config": base,
+                                      "allowed_configs": allowed, "objective": objective,
+                                      "max_quality_drop": drop, "max_ttft_s": sla,
+                                      "quality_gap_by_difficulty": {"low": gl, "medium": gm, "high": gh},
+                                      "block_on_tradeoff": block, "live_mode": live}))
+                st.success("Policy saved — the Employee workspace uses it on the next request.")
+                st.rerun()
+
+    with t4:
+        log = st.session_state.log
+        if not log:
+            st.info("No employee requests yet in this session.")
+        else:
+            L = pd.DataFrame(log)
+            c = st.columns(4)
+            c[0].metric("Requests", len(L))
+            c[1].metric("LLM calls avoided", int((L.route.isin(["LOCAL", "CACHE"])).sum()))
+            for i, m in enumerate(["energy_avoided_Wh", "carbon_avoided_g"]):
+                c[2 + i].metric(m.replace("_", " "), f"{L[m].sum():.1f}")
+            st.dataframe(L, hide_index=True, width="stretch")
+            st.caption(FOOT)
+
+# ----------------------------------------------------------------------------- EMPLOYEE
+else:
+    st.title("AI Workspace")
+    examples = ["125 x 8", "convert 10 km to miles", "Draft a short email confirming Tuesday's meeting",
+                "Explain why our churn rate could rise after a price increase",
+                "Write a Python function that parses ISO dates and handles edge cases"]
+    ex = st.selectbox("Examples", [""] + examples)
+    prompt = st.text_area("Your request", value=ex, height=110)
+    if st.button("Send", type="primary") and prompt.strip():
+        rc = route_request(prompt, policy, df, st.session_state.cache)
+        st.session_state.last = rc
+        av = rc.avoided or {}
+        st.session_state.log.append({
+            "route": rc.route, "execution": rc.execution, "task": rc.task, "difficulty": rc.difficulty,
+            "length": rc.length, "config": rc.config, "llm_calls": rc.llm_calls, "policy_v": policy.version,
+            "energy_avoided_Wh": av.get("energy", {}).get("abs", 0.0),
+            "carbon_avoided_g": av.get("carbon", {}).get("abs", 0.0),
+            "water_avoided_mL": av.get("water", {}).get("abs", 0.0)})
+    rc = st.session_state.get("last")
+    if rc:
+        st.subheader("Answer")
+        st.write(rc.answer)
+        st.subheader("EcoReceipt")
+        c = st.columns(4)
+        c[0].metric("Route", rc.route)
+        c[1].metric("Execution", rc.execution)
+        c[2].metric("Configuration", rc.config or "none (no LLM)")
+        c[3].metric("LLM calls", rc.llm_calls)
+        st.write(f"**Classification** (local rules, 0 LLM calls): task `{rc.task}`, difficulty `{rc.difficulty}`, "
+                 f"output bucket `{rc.length}` · confidence {rc.classifier['confidence']:.0%}")
+        st.write(f"**Footprint basis:** {rc.footprint_basis}")
+        if rc.baseline:
+            st.write(f"**Compared with baseline** {policy.baseline_config} ({policy.baseline_length}), "
+                     f"snapshot {rc.date_used}:")
+            cols = st.columns(3)
+            for i, m in enumerate(["energy", "carbon", "water"]):
+                used = rc.estimate[m] if rc.estimate else None
+                cols[i].metric(m.capitalize(), fmt_fp(used) if used else "0 LLM inference",
+                               delta=f"-{rc.avoided[m]['pct']:.0f}% vs baseline" if rc.avoided else None,
+                               delta_color="inverse")
+                cols[i].caption(f"baseline {fmt_fp(rc.baseline[m])}")
+        for n in rc.notes:
+            st.info(n)
+        if rc.tip:
+            st.caption(f"💡 {rc.tip}")
+        if rc.candidates:
+            with st.expander("Why this configuration? (candidates on the same date)"):
+                st.dataframe(pd.DataFrame(rc.candidates), hide_index=True, width="stretch")
+        st.caption(FOOT)

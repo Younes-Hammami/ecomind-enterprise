@@ -1,0 +1,4 @@
+id,prompt,expected_route,expected_task
+1,"How much is 45 * 12?",LOCAL,arithmetic
+2,"Reply politely to a customer asking for a refund",LLM,writing
+3,"Why is our website slow on mobile?",LLM,reasoning
