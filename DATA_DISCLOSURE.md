@@ -25,7 +25,7 @@ This lists only the sources actually used by EcoMind Enterprise.
 - **Gemini proxy**: the dataset's Gemini 2.5 models are no longer served to new API keys, so current Gemini models answer. Their footprint is shown as the Gemini 2.5 dataset estimate, labelled PROXY and not attributable to the model that answered.
 
 ## 4. Software and tools
-- Python libraries listed in `requirements.txt` (pandas, numpy, pyarrow, streamlit, pytest, tabulate, optional openai — the `openai` client also calls the OpenAI-compatible Gemini and xAI APIs). The slide deck was generated with pptxgenjs (Node.js), outside the app.
+- Python libraries listed in `requirements.txt` (pandas, numpy, pyarrow, streamlit, pytest, tabulate, optional openai — the `openai` client also calls the OpenAI-compatible Gemini and xAI APIs). The presentation (`presentation/`) is a standalone HTML file, exported to PDF with Playwright, outside the app.
 - An AI coding assistant (Claude Code) was used to implement and test changes, and to draft the documentation and slides. All reported figures come from scripts run on the dataset.
 
 No other dataset, benchmark source or web data was used.

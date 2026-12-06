@@ -12,7 +12,7 @@ streamlit run app/streamlit_app.py
 - With `GEMINI_API_KEY` in `.env` the sidebar shows **Mode: LIVE (real Gemini answers)**; without it, **Mode: SIMULATION**. The figures below are the same in both modes. Set both passwords in `.env`, then sign in as `manager` (sidebar: **Policy v1 · objective: energy · baseline: GPT-5 (high) (Long)**).
 
 ## Screen 1: Title (0:00–0:15)
-Show the slide deck title (`slides/EcoMind_Enterprise_MindShift3.pptx`, slide 1), or the app's sidebar.
+Show the presentation title (`presentation/index.html`, slide 1), or the app's sidebar.
 > "EcoMind Enterprise: the right AI, only when needed. Two roles, one shared policy, every number from the organisers' dataset."
 
 ## Screen 2: Manager → GreenProof (0:15–1:30)
