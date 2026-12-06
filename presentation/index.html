@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EcoMind Enterprise — MindShift 3.0</title>
+<!--
+  Présentation éditable : chaque <section class="slide"> est une diapositive (1280 × 720).
+  Navigation : ← → (ou clic), N = notes orales, F = plein écran. Impression / PDF : Ctrl+P (une slide par page).
+  Couleurs : variables CSS ci-dessous. Aucun fichier externe : ce fichier fonctionne hors ligne.
+-->
+<style>
+  :root {
+    --nuit: #0A1A33;  --nuit2: #10264A;  --nuit3: #17335F;
+    --emeraude: #10B981;  --emeraude-f: #059669;
+    --turquoise: #2DD4BF;  --turq-f: #14B8A6;
+    --blanc: #F5F8FC;  --gris: #9FB1C8;  --ambre: #F59E0B;  --rouge: #F43F5E;
+    --font: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #050D1B; font-family: var(--font); color: var(--blanc); height: 100%; overflow: hidden; }
+  #deck { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center center; }
+  .slide { position: absolute; inset: 0; width: 1280px; height: 720px; padding: 64px 80px; overflow: hidden;
+           background: radial-gradient(1100px 600px at 85% -10%, rgba(45,212,191,.16), transparent 60%),
+                       radial-gradient(900px 500px at -10% 110%, rgba(16,185,129,.14), transparent 60%), var(--nuit);
+           display: none; flex-direction: column; }
+  .slide.active { display: flex; }
+  .kicker { font-size: 18px; letter-spacing: .18em; text-transform: uppercase; color: var(--turquoise); font-weight: 600; margin-bottom: 14px; }
+  h1 { font-size: 92px; line-height: 1; font-weight: 800; letter-spacing: -.02em; }
+  h2 { font-size: 50px; line-height: 1.08; font-weight: 800; letter-spacing: -.01em; max-width: 1100px; }
+  .grad { background: linear-gradient(90deg, var(--emeraude), var(--turquoise)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .muted { color: var(--gris); }
+  .row { display: flex; gap: 32px; }
+  .grow { flex: 1 1 0; min-width: 0; }
+  .card { background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09); border-radius: 22px; padding: 30px; }
+  .big { font-size: 72px; font-weight: 800; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+  .mid { font-size: 40px; font-weight: 800; line-height: 1.05; }
+  .lab { font-size: 22px; color: var(--gris); margin-top: 10px; line-height: 1.3; }
+  .em { color: var(--emeraude); } .tq { color: var(--turquoise); } .am { color: var(--ambre); } .rg { color: var(--rouge); }
+  .src { position: absolute; left: 80px; bottom: 26px; font-size: 13px; color: #7C8FA9; max-width: 1050px; line-height: 1.4; }
+  .num { position: absolute; right: 40px; bottom: 24px; font-size: 14px; color: #6B7F9A; }
+  .tag { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 7px 14px; border-radius: 999px; }
+  .tag.sim { background: rgba(245,158,11,.14); color: var(--ambre); border: 1px solid rgba(245,158,11,.4); }
+  .ico { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; flex: none; }
+  .ico svg { width: 36px; height: 36px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .i-em { background: rgba(16,185,129,.15); color: var(--emeraude); }
+  .i-tq { background: rgba(45,212,191,.15); color: var(--turquoise); }
+  .i-am { background: rgba(245,158,11,.15); color: var(--ambre); }
+  .i-rg { background: rgba(244,63,94,.15); color: var(--rouge); }
+  .bar { height: 44px; border-radius: 12px; display: flex; align-items: center; padding: 0 16px; font-weight: 800; font-size: 22px; color: var(--nuit); white-space: nowrap; }
+  .arrow { font-size: 44px; color: var(--turquoise); align-self: center; }
+  .pill { display: inline-flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 14px; font-size: 22px; font-weight: 700; }
+  aside.notes { display: none; }
+  #notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto; background: #0B1424ee; color: #DCE6F2;
+           font-size: 16px; line-height: 1.5; padding: 16px 24px; border-top: 2px solid var(--turq-f); display: none; z-index: 5; }
+  #hud { position: fixed; right: 14px; top: 10px; font-size: 13px; color: #6B7F9A; z-index: 6; }
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    html, body { overflow: visible; height: auto; background: var(--nuit); }
+    #deck { position: static; transform: none !important; width: 1280px; height: auto; }
+    .slide { display: flex !important; position: relative; page-break-after: always; break-after: page;
+             -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #notes, #hud { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="leaf" viewBox="0 0 24 24"><path d="M5 19c8 0 14-6 14-15C10 4 5 9 5 15v4z"/><path d="M5 19c3-5 6-8 10-10"/></symbol>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="drop" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></symbol>
+  <symbol id="server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></symbol>
+  <symbol id="calc" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8"/></symbol>
+  <symbol id="trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+  <symbol id="scale" viewBox="0 0 24 24"><path d="M12 3v18M5 21h14M6 7h12M6 7l-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"/></symbol>
+  <symbol id="db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+
+<div id="hud"></div>
+<div id="deck">
+
+<!-- 1 ─────────────────────────────── TITRE -->
+<section class="slide" style="justify-content:center">
+  <div class="row" style="align-items:center;gap:22px;margin-bottom:34px">
+    <div class="ico i-em" style="width:84px;height:84px;border-radius:24px"><svg style="width:48px;height:48px"><use href="#leaf"/></svg></div>
+    <div class="kicker" style="margin:0">MindShift 3.0</div>
+  </div>
+  <h1>EcoMind <span class="grad">Enterprise</span></h1>
+  <p style="font-size:40px;margin-top:26px;font-weight:300">La bonne IA, <b class="tq" style="font-weight:700">seulement quand il le faut.</b></p>
+  <p style="font-size:24px;margin-top:70px" class="muted">Yasmine Affes &nbsp;·&nbsp; Younes Hammami</p>
+  <aside class="notes">Bonjour. EcoMind Enterprise aide une entreprise à utiliser la bonne IA, seulement quand il le faut. En une phrase : moins de calcul inutile, des choix prouvés par les données.</aside>
+</section>
+
+<!-- 2 ─────────────────────────────── IMPACT DE L'IA -->
+<section class="slide">
+  <div class="kicker">Impact environnemental de l'IA</div>
+  <h2>L'IA consomme de plus en plus <span class="grad">d'électricité et d'eau</span></h2>
+  <div class="row" style="margin-top:56px">
+    <div class="card grow">
+      <div class="ico i-tq"><svg><use href="#server"/></svg></div>
+      <div class="big tq" style="margin-top:22px;font-size:58px">415 TWh</div>
+      <div class="lab">data centers, 2024<br>≈ 1,5 % de l'électricité mondiale</div>
+    </div>
+    <div class="card grow">
+      <div class="ico i-em"><svg><use href="#trend"/></svg></div>
+      <div class="big em" style="margin-top:22px;font-size:58px">×2,3</div>
+      <div class="lab">≈ 945 TWh prévus en 2030<br>(scénario de référence)</div>
+    </div>
+    <div class="card grow">
+      <div class="ico i-tq"><svg><use href="#drop"/></svg></div>
+      <div class="big tq" style="margin-top:22px;font-size:58px">4,2–6,6 <span style="font-size:.5em">Md m³</span></div>
+      <div class="lab">d'eau prélevée par l'IA<br>en 2027 (projection)</div>
+    </div>
+  </div>
+  <div class="src">Sources : AIE (IEA), <i>Energy and AI</i>, 2025 — iea.org/reports/energy-and-ai · P. Li, J. Yang, M. A. Islam, S. Ren, « Making AI Less “Thirsty” », Communications of the ACM, 2025 (arXiv:2304.03271). Projection : 4,2 à 6,6 milliards de m³ prélevés.</div>
+  <div class="num">2</div>
+  <aside class="notes">Selon l'Agence internationale de l'énergie, les data centers ont consommé environ 415 térawattheures en 2024, soit environ 1,5 % de l'électricité mondiale, et pourraient atteindre environ 945 térawattheures en 2030 dans le scénario de référence : plus du double. L'eau compte aussi : une étude de l'Université de Californie projette que l'IA pourrait prélever entre 4,2 et 6,6 milliards de mètres cubes d'eau en 2027. Chaque requête inutile a donc un coût réel.</aside>
+</section>
+
+<!-- 3 ─────────────────────────────── PROBLÉMATIQUE -->
+<section class="slide">
+  <div class="kicker">Problématique</div>
+  <h2>En entreprise, tout part vers <span class="grad">le modèle le plus lourd</span></h2>
+  <div class="row" style="margin-top:46px;align-items:stretch">
+    <div class="card" style="flex:1.45">
+      <div class="lab" style="margin:0 0 22px;font-size:24px;color:var(--blanc)">Le même e-mail court</div>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div><div class="bar" style="width:100%;background:linear-gradient(90deg,#F59E0B,#F43F5E)">21,31 Wh</div><div class="lab" style="margin-top:6px;font-size:18px">Modèle par défaut — GPT-5 (high), réponse longue</div></div>
+        <div><div class="bar" style="width:9%;min-width:120px;background:linear-gradient(90deg,var(--emeraude),var(--turquoise))">1,80 Wh</div><div class="lab" style="margin-top:6px;font-size:18px">Modèle adapté — Gemini 2.5 Flash</div></div>
+      </div>
+      <div class="mid em" style="margin-top:26px">≈ 12× moins d'énergie</div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:24px">
+      <div class="card row" style="gap:20px;align-items:center;padding:24px">
+        <div class="ico i-tq"><svg><use href="#calc"/></svg></div>
+        <div><div class="mid" style="font-size:32px">125 × 8</div><div class="lab" style="margin-top:4px">n'a besoin d'aucune IA</div></div>
+      </div>
+      <div class="card row" style="gap:20px;align-items:center;padding:24px">
+        <div class="ico i-rg"><svg><use href="#bolt"/></svg></div>
+        <div><div class="mid rg" style="font-size:32px">+14,4 %</div><div class="lab" style="margin-top:4px">plus petit ≠ plus vert<br>(Claude Sonnet → Haiku)</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="src">Données : jeu de données MindShift des organisateurs, relevé du 18/11/2026. Énergie par requête = estimations modélisées (pas des mesures).</div>
+  <div class="num">3</div>
+  <aside class="notes">Aujourd'hui, une entreprise envoie presque tout au même grand modèle, au maximum de raisonnement et de longueur. Exemple tiré du jeu de données : pour un e-mail court, le modèle par défaut GPT-5 en mode high avec une réponse longue est estimé à 21,31 wattheures ; le modèle adapté, Gemini 2.5 Flash, à 1,80 wattheure, soit environ 12 fois moins. Certaines demandes, comme un calcul, n'ont besoin d'aucune IA. Et l'intuition se trompe : passer de Claude Sonnet à Claude Haiku, plus petit, augmente l'énergie de 14,4 % pour l'écriture. Ce sont des estimations du jeu de données, pas des mesures.</aside>
+</section>
+
+<!-- 4 ─────────────────────────────── SOLUTION -->
+<section class="slide">
+  <div class="kicker">Notre solution</div>
+  <h2>Deux rôles, <span class="grad">une seule politique</span></h2>
+  <div class="row" style="margin-top:46px;align-items:center;gap:26px">
+    <div class="card" style="width:330px">
+      <div class="ico i-em"><svg><use href="#shield"/></svg></div>
+      <div class="mid" style="margin-top:18px">Manager</div>
+      <div class="lab">fixe les règles :<br>modèles autorisés, qualité,<br>délai, priorité énergie · carbone · eau</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card" style="width:250px;text-align:center;background:linear-gradient(160deg,rgba(16,185,129,.25),rgba(45,212,191,.12))">
+      <div class="mid" style="font-size:30px">Politique<br>partagée</div>
+      <div class="lab" style="font-size:18px">versionnée</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card grow">
+      <div class="row" style="gap:16px;align-items:center"><div class="ico i-tq"><svg><use href="#user"/></svg></div><div class="mid">Employé</div></div>
+      <div class="lab" style="margin:14px 0 16px">pose sa question → EcoMind décide :</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="pill" style="background:rgba(45,212,191,.12)"><svg width="26" height="26" style="stroke:var(--turquoise);fill:none;stroke-width:2"><use href="#calc"/></svg> Pas besoin d'IA</div>
+        <div class="pill" style="background:rgba(16,185,129,.12)"><svg width="26" height="26" style="stroke:var(--emeraude);fill:none;stroke-width:2"><use href="#target"/></svg> Le modèle adapté</div>
+        <div class="pill" style="background:rgba(244,63,94,.12)"><svg width="26" height="26" style="stroke:var(--rouge);fill:none;stroke-width:2"><use href="#stop"/></svg> Aucun modèle autorisé</div>
+      </div>
+    </div>
+  </div>
+  <div class="num">4</div>
+  <aside class="notes">EcoMind a deux rôles, chacun avec son compte. Le Manager fixe les règles de l'entreprise : quels modèles sont autorisés, la qualité minimale par niveau de difficulté, le délai maximal, et la priorité : énergie, carbone ou eau. L'employé, lui, pose simplement sa question. EcoMind décide alors : soit aucune IA n'est nécessaire, par exemple pour un calcul, traité localement ; soit il choisit le modèle adapté le plus sobre ; soit il indique qu'aucun modèle autorisé ne convient, sans repli caché. La décision s'accompagne d'un reçu environnemental. Précision : avec une clé API, la demande est ensuite envoyée au modèle choisi ; sans clé, EcoMind affiche uniquement la recommandation (mode simulation).</aside>
+</section>
+
+<!-- 5 ─────────────────────────────── COMPARAISON DES MODÈLES -->
+<section class="slide">
+  <div class="kicker">Comparaison des modèles — GreenProof</div>
+  <h2>Même changement, <span class="grad">deux verdicts</span></h2>
+  <div class="row" style="margin-top:40px;align-items:stretch">
+    <div class="card" style="flex:1.3">
+      <div class="lab" style="margin:0 0 20px;font-size:22px;color:var(--blanc)">GPT-5 <b>high</b> → GPT-5 <b>low</b> &nbsp;<span class="muted">(par requête)</span></div>
+      <div class="row" style="gap:18px">
+        <div class="grow"><div class="ico i-tq" style="width:52px;height:52px"><svg><use href="#bolt"/></svg></div><div class="mid em" style="margin-top:12px">−70 %</div><div class="lab" style="font-size:18px">énergie<br>21,31 → 6,38 Wh</div></div>
+        <div class="grow"><div class="ico i-tq" style="width:52px;height:52px"><svg><use href="#cloud"/></svg></div><div class="mid em" style="margin-top:12px">−70 %</div><div class="lab" style="font-size:18px">carbone<br>7,25 → 2,17 g</div></div>
+        <div class="grow"><div class="ico i-tq" style="width:52px;height:52px"><svg><use href="#drop"/></svg></div><div class="mid em" style="margin-top:12px">−70 %</div><div class="lab" style="font-size:18px">eau<br>98,4 → 29,5 mL</div></div>
+      </div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:22px">
+      <div class="card" style="border-color:rgba(16,185,129,.6);background:rgba(16,185,129,.1)">
+        <div class="mid em">✓ Validé</div>
+        <div class="lab">tâches agentiques : qualité 59,0 → 55,5</div>
+      </div>
+      <div class="card" style="border-color:rgba(244,63,94,.6);background:rgba(244,63,94,.1)">
+        <div class="mid rg">✗ Refusé</div>
+        <div class="lab">code : −6,5 points, au-delà de la limite de 5</div>
+      </div>
+    </div>
+  </div>
+  <div class="src">Jeu de données des organisateurs, relevé du 18/11/2026, réponse longue. Qualité = benchmarks de la tâche (même date). Estimations, pas des mesures.</div>
+  <div class="num">5</div>
+  <aside class="notes">GreenProof compare deux configurations pour une tâche précise, à la même date et pour la même longueur de réponse. Exemple : passer de GPT-5 en mode high à GPT-5 en mode low réduit l'énergie, le carbone et l'eau d'environ 70 %. Pour les tâches agentiques, la qualité passe de 59 à 55,5 points : c'est dans la limite, le changement est validé. Pour le code, la qualité baisse de 6,5 points, au-delà de la limite de 5 fixée par le manager : refusé. Le message : « plus vert » dépend de la tâche. GreenProof répond aussi « données insuffisantes » quand il manque une preuve, au lieu de deviner.</aside>
+</section>
+
+<!-- 6 ─────────────────────────────── INNOVATIONS -->
+<section class="slide">
+  <div class="kicker">Nos innovations</div>
+  <h2>Nous détectons <span class="grad">les pièges cachés</span></h2>
+  <div class="row" style="margin-top:46px;align-items:stretch">
+    <div class="card grow">
+      <div class="row" style="gap:16px;align-items:center"><div class="ico i-tq"><svg><use href="#drop"/></svg></div><div class="mid" style="font-size:34px">WaterTrap</div></div>
+      <div class="lab" style="margin:16px 0 22px">Un indicateur baisse, un autre monte</div>
+      <div class="row" style="gap:30px">
+        <div><div class="big em" style="font-size:60px">−13,6 %</div><div class="lab" style="font-size:18px">carbone</div></div>
+        <div><div class="big rg" style="font-size:60px">+11,9 %</div><div class="lab" style="font-size:18px">eau</div></div>
+      </div>
+      <div class="lab" style="font-size:16px;margin-top:18px">GPT-5 (low) → Kimi K2 Thinking</div>
+    </div>
+    <div class="card grow">
+      <div class="row" style="gap:16px;align-items:center"><div class="ico i-am"><svg><use href="#trend"/></svg></div><div class="mid" style="font-size:34px">ReboundGuard</div></div>
+      <div class="lab" style="margin:16px 0 22px">Moins cher par requête, mais plus d'usage</div>
+      <div class="row" style="gap:30px">
+        <div><div class="big am" style="font-size:60px">3,34×</div><div class="lab" style="font-size:18px">usage qui annule le gain</div></div>
+        <div><div class="big rg" style="font-size:60px">+19,7 %</div><div class="lab" style="font-size:18px">au total si l'usage ×4</div></div>
+      </div>
+      <div class="lab" style="font-size:16px;margin-top:18px">GPT-5 high → low : énergie, carbone et eau</div>
+    </div>
+  </div>
+  <div class="src">Jeu de données des organisateurs, relevé du 18/11/2026, réponse longue. Seuil de rentabilité = impact actuel ÷ impact du candidat.</div>
+  <div class="num">6</div>
+  <aside class="notes">Deux pièges que les outils classiques ne voient pas. WaterTrap : en passant de GPT-5 low à Kimi K2 Thinking, le carbone baisse de 13,6 %, mais l'eau augmente de 11,9 %. EcoMind le signale, et le manager peut décider de bloquer ce type de changement. ReboundGuard : une requête 70 % plus sobre n'est pas une économie de 70 % si l'usage explose. Au-delà de 3,34 fois plus d'usage, le gain disparaît ; si l'usage est multiplié par 4, l'impact total augmente de 19,7 %, pour l'énergie, le carbone et l'eau. C'est l'effet rebond, calculé simplement : nombre de requêtes maximal égale requêtes actuelles fois impact actuel divisé par impact du candidat.</aside>
+</section>
+
+<!-- 7 ─────────────────────────────── DATASET & ARCHITECTURE -->
+<section class="slide">
+  <div class="kicker">Dataset &amp; architecture</div>
+  <h2>Des données nettoyées, <span class="grad">un moteur de décision</span></h2>
+  <div class="row" style="margin-top:44px;align-items:center;gap:14px">
+    <div class="card" style="width:250px;text-align:center"><div class="ico i-tq" style="margin:auto"><svg><use href="#db"/></svg></div><div class="mid" style="font-size:34px;margin-top:14px">59 926</div><div class="lab" style="font-size:18px">lignes brutes<br>109 colonnes</div></div>
+    <div class="arrow">→</div>
+    <div class="card" style="width:250px;text-align:center"><div class="ico i-em" style="margin:auto"><svg><use href="#leaf"/></svg></div><div class="mid" style="font-size:34px;margin-top:14px">59 402</div><div class="lab" style="font-size:18px">profils propres<br>82 configurations · 402 dates</div></div>
+    <div class="arrow">→</div>
+    <div class="card" style="width:250px;text-align:center;background:linear-gradient(160deg,rgba(16,185,129,.28),rgba(45,212,191,.14))"><div class="ico i-em" style="margin:auto"><svg><use href="#cpu"/></svg></div><div class="mid" style="font-size:30px;margin-top:14px">Moteur</div><div class="lab" style="font-size:18px">local → cache → modèle<br>qualité · délai · impact</div></div>
+    <div class="arrow">→</div>
+    <div class="card" style="width:200px;text-align:center"><div class="ico i-tq" style="margin:auto"><svg><use href="#eye"/></svg></div><div class="mid" style="font-size:30px;margin-top:14px">Reçu</div><div class="lab" style="font-size:18px">éco-reçu<br>par demande</div></div>
+  </div>
+  <div class="row" style="margin-top:40px;gap:14px;flex-wrap:wrap">
+    <span class="pill" style="background:rgba(16,185,129,.12)">Même date, même longueur</span>
+    <span class="pill" style="background:rgba(45,212,191,.12)">Donnée manquante = inconnue, jamais 0</span>
+    <span class="pill" style="background:rgba(255,255,255,.06)">Python · pandas · Streamlit · 29 tests</span>
+  </div>
+  <div class="num">7</div>
+  <aside class="notes">Nous utilisons uniquement le jeu de données des organisateurs : 59 926 lignes et 109 colonnes. Le nettoyage transforme les scores textuels en nombres, garde les valeurs manquantes comme inconnues, jamais comme zéro, fait la moyenne de 519 doublons et retire 5 lignes sans empreinte. Résultat : 59 402 profils, 82 configurations, 402 dates. Règle scientifique : on compare toujours à la même date et pour la même longueur de réponse. Le moteur de décision passe par trois étapes : traitement local si possible, réponse en cache, sinon choix du modèle autorisé le plus sobre qui respecte la qualité et le délai. Chaque demande produit un éco-reçu. Technologies : Python, pandas, Streamlit, et 29 tests automatisés.</aside>
+</section>
+
+<!-- 8 ─────────────────────────────── CONCURRENCE & BUSINESS MODEL -->
+<section class="slide">
+  <div class="kicker">Concurrence &amp; business model</div>
+  <h2>Les autres optimisent le coût. <span class="grad">Nous, l'impact.</span></h2>
+  <div class="row" style="margin-top:40px;align-items:stretch;gap:24px">
+    <div class="card grow"><div class="lab" style="margin:0;font-size:18px">Routeurs d'IA<br><span style="font-size:15px">ex. OpenRouter, Not Diamond</span></div><div class="mid" style="font-size:28px;margin-top:14px">Coût · qualité · vitesse</div></div>
+    <div class="card grow"><div class="lab" style="margin:0;font-size:18px">Outils de mesure carbone<br><span style="font-size:15px">ex. CodeCarbon</span></div><div class="mid" style="font-size:28px;margin-top:14px">Mesurent, ne décident pas</div></div>
+    <div class="card grow" style="border-color:rgba(16,185,129,.7);background:linear-gradient(160deg,rgba(16,185,129,.22),rgba(45,212,191,.1))"><div class="lab" style="margin:0;font-size:18px;color:var(--blanc)">EcoMind</div><div class="mid em" style="font-size:28px;margin-top:14px">Décide avec énergie, carbone, eau + qualité</div></div>
+  </div>
+  <div class="row" style="margin-top:28px;gap:24px;align-items:stretch">
+    <div class="card" style="flex:1;padding:24px"><div class="lab" style="margin:0;font-size:18px">Clients cibles</div><div class="mid" style="font-size:26px;margin-top:8px">Grandes entreprises &amp; ETI<br><span class="muted" style="font-size:20px;font-weight:600">DSI + direction RSE</span></div></div>
+    <div class="card" style="flex:1.6;padding:24px"><div class="lab" style="margin:0;font-size:18px">Tarifs proposés <span class="tag sim" style="font-size:12px;margin-left:8px">proposition</span></div>
+      <div class="row" style="gap:28px;margin-top:10px">
+        <div><div class="mid" style="font-size:28px">0 €</div><div class="lab" style="font-size:16px;margin-top:4px">pilote 3 mois</div></div>
+        <div><div class="mid em" style="font-size:28px">3 € / utilisateur / mois</div><div class="lab" style="font-size:16px;margin-top:4px">offre Pro</div></div>
+        <div><div class="mid" style="font-size:28px">Sur devis</div><div class="lab" style="font-size:16px;margin-top:4px">Entreprise</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="src">Positionnement des concurrents : description générale de leur fonction principale, pas une comparaison mesurée. Tarifs : hypothèse de travail, non validée par des clients.</div>
+  <div class="num">8</div>
+  <aside class="notes">Les routeurs d'IA, comme OpenRouter ou Not Diamond, choisissent un modèle selon le coût, la qualité et la vitesse. Les outils de mesure carbone, comme CodeCarbon, mesurent les émissions d'un programme, mais ne prennent pas de décision. EcoMind se place entre les deux : il décide, avec l'énergie, le carbone, l'eau et la qualité, et il explique chaque décision. Nos clients cibles : les grandes entreprises et les ETI qui utilisent l'IA à grande échelle, avec deux interlocuteurs, la DSI et la direction RSE. Notre proposition de tarifs, à valider avec de vrais clients : un pilote gratuit de trois mois, une offre Pro à 3 euros par utilisateur et par mois, et une offre Entreprise sur devis.</aside>
+</section>
+
+<!-- 9 ─────────────────────────────── RÉSULTATS & DÉMO -->
+<section class="slide">
+  <div class="row" style="align-items:center;gap:18px"><div class="kicker" style="margin:0">Résultats</div><span class="tag sim">Simulation · estimations du dataset · pas des mesures</span></div>
+  <h2 style="margin-top:14px">Sur 20 demandes de test : <span class="grad">−92,5 % d'énergie</span></h2>
+  <div class="row" style="margin-top:38px;align-items:stretch">
+    <div class="card" style="flex:1.35">
+      <div class="lab" style="margin:0 0 18px;font-size:20px">Énergie totale estimée (demandes servies)</div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div><div class="bar" style="width:100%;background:#5B6B82;color:var(--blanc)">404,9 Wh</div><div class="lab" style="margin-top:6px;font-size:17px">Référence : tout vers GPT-5 (high), réponse longue</div></div>
+        <div><div class="bar" style="width:7.5%;min-width:150px;background:linear-gradient(90deg,var(--emeraude),var(--turquoise))">30,4 Wh</div><div class="lab" style="margin-top:6px;font-size:17px">EcoMind</div></div>
+      </div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:20px">
+      <div class="card" style="padding:24px"><div class="mid tq">18 / 20</div><div class="lab" style="margin-top:6px">appels IA (1 calcul local, 1 refus)</div></div>
+      <div class="card" style="padding:24px"><div class="mid am">−13,6 pts</div><div class="lab" style="margin-top:6px">qualité benchmark : compromis réglé par le manager</div></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:26px;align-items:center;gap:16px">
+    <div class="pill" style="background:linear-gradient(90deg,var(--emeraude-f),var(--turq-f));color:#fff;font-size:24px"><svg width="30" height="30" style="stroke:#fff;fill:none;stroke-width:2"><use href="#play"/></svg> Démo vidéo — 1 min</div>
+  </div>
+  <div class="num">9</div>
+  <aside class="notes">Nos résultats, sur un jeu de 20 demandes de test que nous n'avons pas utilisé pour régler les règles. Point important : ce sont des estimations calculées avec le jeu de données, en mode simulation, pas des mesures réelles. La référence, c'est ce que fait l'entreprise aujourd'hui : tout envoyer à GPT-5 en mode high, avec une réponse longue. EcoMind réduit l'énergie estimée de 92,5 % : de 404,9 à 30,4 wattheures sur les demandes servies. Il fait 18 appels IA au lieu de 20 : un calcul est traité localement, et une demande est refusée car aucun modèle autorisé n'atteint la qualité requise. Le prix de cette économie : une baisse moyenne de 13,6 points sur les benchmarks de qualité, un compromis que le manager règle lui-même. Soyons honnêtes : notre classifieur reconnaît la bonne route pour 14 demandes sur 20. Voyons maintenant EcoMind en action. [Lancer la vidéo]</aside>
+</section>
+
+<!-- 10 ─────────────────────────────── CONCLUSION -->
+<section class="slide" style="justify-content:center">
+  <div class="kicker">Conclusion</div>
+  <h2 style="font-size:58px">La bonne IA, <span class="grad">seulement quand il le faut.</span></h2>
+  <div class="row" style="margin-top:56px">
+    <div class="card grow"><div class="ico i-em"><svg><use href="#leaf"/></svg></div><div class="mid" style="font-size:30px;margin-top:16px">Moins d'IA inutile</div><div class="lab">local, cache, modèle sobre</div></div>
+    <div class="card grow"><div class="ico i-tq"><svg><use href="#scale"/></svg></div><div class="mid" style="font-size:30px;margin-top:16px">Des choix prouvés</div><div class="lab">énergie, carbone, eau, qualité</div></div>
+    <div class="card grow"><div class="ico i-am"><svg><use href="#target"/></svg></div><div class="mid" style="font-size:30px;margin-top:16px">Vision</div><div class="lab">mesures réelles,<br>déploiement en entreprise</div></div>
+  </div>
+  <p style="font-size:22px;margin-top:54px" class="muted">Yasmine Affes &nbsp;·&nbsp; Younes Hammami &nbsp;·&nbsp; github.com/Younes-Hammami/ecomind-enterprise</p>
+  <div class="num">10</div>
+  <aside class="notes">Pour conclure : EcoMind réduit l'IA inutile, en traitant localement ce qui peut l'être et en choisissant le modèle le plus sobre qui respecte la qualité. Chaque choix est prouvé avec l'énergie, le carbone, l'eau et la qualité, et il est expliqué. Notre vision : passer des estimations aux mesures réelles, évaluer la qualité des réponses en conditions réelles, et déployer EcoMind dans une première entreprise pilote. La bonne IA, seulement quand il le faut. Merci, nous sommes prêts pour vos questions.</aside>
+</section>
+
+</div>
+<div id="notes"></div>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const deck = document.getElementById('deck'), notes = document.getElementById('notes'), hud = document.getElementById('hud');
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1)) || 1) - 1));
+  function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 720); deck.style.transform = `translate(-50%,-50%) scale(${s})`; }
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    const a = slides[i].querySelector('aside.notes'); notes.textContent = a ? a.textContent : '';
+    hud.textContent = `${i + 1} / ${slides.length}  ·  ← →  ·  N notes  ·  F plein écran`;
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(i + 1);
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1);
+    if (e.key === 'Home') show(0); if (e.key === 'End') show(slides.length - 1);
+    if (e.key.toLowerCase() === 'n') notes.style.display = notes.style.display === 'block' ? 'none' : 'block';
+    if (e.key.toLowerCase() === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  deck.addEventListener('click', e => show(e.clientX > innerWidth / 2 ? i + 1 : i - 1));
+  addEventListener('resize', fit); fit(); show(i);
+</script>
+</body>
+</html>
